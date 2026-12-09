@@ -888,6 +888,25 @@ function App() {
   const roleInfo = ROLE_META[role] || ROLE_META.CUSTOMER;
   const isSepolia = chainId === SEPOLIA_CHAIN_ID;
 
+  const getStatusClass = () => {
+    if (loading) return "status-box loading";
+    const lower = statusMsg.toLowerCase();
+    if (lower.startsWith("error") || lower.includes("error ")) return "status-box error";
+    if (
+      statusMsg.includes("✅") ||
+      statusMsg.includes("🎉") ||
+      statusMsg.includes("🔓") ||
+      statusMsg.includes("🔑") ||
+      statusMsg.includes("🌳") ||
+      statusMsg.includes("🛡️") ||
+      statusMsg.includes("✍️") ||
+      statusMsg.includes("¡")
+    ) {
+      return "status-box success";
+    }
+    return "status-box";
+  };
+
   return (
     <div className="App">
       <header className="App-header">
@@ -1093,6 +1112,20 @@ function App() {
         {activeTab === "canje" && (
           <div className="card">
             <h3>Cliente: Canje con Árbol de Merkle, RGPD, Commit-Reveal y SBT</h3>
+            <div className="stepper">
+              <div className={claimMetadataCid ? "step-item done" : "step-item"}>
+                <span className="step-dot">{claimMetadataCid ? "✓" : "1"}</span>
+                Ticket AES-GCM en IPFS
+              </div>
+              <div className={currentCommitHash ? "step-item done" : "step-item"}>
+                <span className="step-dot">{currentCommitHash ? "✓" : "2"}</span>
+                Commit Anti Front-Running
+              </div>
+              <div className={claimPosSignature ? "step-item done" : "step-item"}>
+                <span className="step-dot">{claimPosSignature ? "✓" : "3"}</span>
+                Firma TPV + Canje Merkle
+              </div>
+            </div>
             {role !== "CUSTOMER" && (
               <div className="role-warning">
                 🔒 Estás conectado como <strong>{roleInfo.label}</strong>. Cambia en MetaMask a una cuenta de <strong>Cliente</strong>.
@@ -1617,10 +1650,27 @@ function App() {
           </div>
         )}
 
-        {statusMsg && <div className="status-box">{statusMsg}</div>}
+        {(statusMsg || loading) && (
+          <div className={getStatusClass()}>
+            <div className="status-content">
+              {loading && <span className="spinner" />}
+              <span>{statusMsg || "Procesando transacción en Sepolia / IPFS..."}</span>
+            </div>
+            {!loading && (
+              <button
+                type="button"
+                className="status-close"
+                onClick={() => setStatusMsg("")}
+                title="Cerrar aviso"
+              >
+                ✕
+              </button>
+            )}
+          </div>
+        )}
         {lastPinStatus && (
-          <div className="status-box" style={{ borderLeftColor: "#2ea043" }}>
-            {lastPinStatus}
+          <div className="status-box success">
+            <div className="status-content">{lastPinStatus}</div>
           </div>
         )}
 
