@@ -1,0 +1,10 @@
+{
+  "name": "PromoEscrow Loyalty SBT — Nivel Bronce",
+  "description": "Insignia Soulbound Token (ERC-1155 no transferible) que acredita a un Cliente Verificado (Nivel 0 - Bronce) en PromoEscrowLoyalty.",
+  "image": "ipfs://promoescrow-sbt/bronze.svg",
+  "attributes": [
+    { "trait_type": "Tier", "value": "Bronce" },
+    { "trait_type": "Soulbound", "value": "Non-Transferable" },
+    { "trait_type": "Min Points", "value": 100 }
+  ]
+}

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240">
+  <rect width="240" height="240" rx="24" fill="#161b22"/>
+  <circle cx="120" cy="105" r="64" fill="#c0c0c0" stroke="#ffffff" stroke-width="6"/>
+  <text x="120" y="116" text-anchor="middle" font-size="34" font-family="Arial" font-weight="bold" fill="#161b22">PLATA</text>
+  <text x="120" y="205" text-anchor="middle" font-size="14" font-family="Arial" fill="#8b949e">PromoEscrow SBT #2 (Non-Transferable)</text>
+</svg>

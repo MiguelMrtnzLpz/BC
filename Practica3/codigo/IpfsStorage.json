@@ -1,0 +1,650 @@
+[
+  {
+    "inputs": [
+      { "internalType": "address", "name": "_notary", "type": "address" }
+    ],
+    "stateMutability": "nonpayable",
+    "type": "constructor"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      { "indexed": true, "internalType": "address", "name": "brand", "type": "address" },
+      { "indexed": false, "internalType": "bool", "name": "authorized", "type": "bool" }
+    ],
+    "name": "BrandAuthorizationChanged",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      { "indexed": true, "internalType": "uint256", "name": "campaignId", "type": "uint256" },
+      { "indexed": true, "internalType": "address", "name": "brand", "type": "address" },
+      { "indexed": false, "internalType": "bytes32", "name": "merkleRoot", "type": "bytes32" },
+      { "indexed": false, "internalType": "uint256", "name": "rewardPerCode", "type": "uint256" },
+      { "indexed": false, "internalType": "uint256", "name": "totalBudget", "type": "uint256" },
+      { "indexed": false, "internalType": "uint256", "name": "expirationTimestamp", "type": "uint256" },
+      { "indexed": false, "internalType": "string", "name": "cidActaIPFS", "type": "string" },
+      { "indexed": false, "internalType": "string", "name": "cidManifiestoIPFS", "type": "string" }
+    ],
+    "name": "CampaignRegistered",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      { "indexed": true, "internalType": "address", "name": "customer", "type": "address" },
+      { "indexed": false, "internalType": "bytes32", "name": "blindCommit", "type": "bytes32" },
+      { "indexed": false, "internalType": "uint256", "name": "blockNumber", "type": "uint256" }
+    ],
+    "name": "ClaimCommitted",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      { "indexed": true, "internalType": "bytes32", "name": "codeHash", "type": "bytes32" },
+      { "indexed": true, "internalType": "address", "name": "brand", "type": "address" },
+      { "indexed": false, "internalType": "uint256", "name": "amount", "type": "uint256" },
+      { "indexed": false, "internalType": "uint8", "name": "tierRequired", "type": "uint8" },
+      { "indexed": false, "internalType": "uint256", "name": "expirationTimestamp", "type": "uint256" },
+      { "indexed": false, "internalType": "string", "name": "cidActaIPFS", "type": "string" }
+    ],
+    "name": "CodeRegistered",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      { "indexed": true, "internalType": "address", "name": "brand", "type": "address" },
+      { "indexed": false, "internalType": "uint256", "name": "amount", "type": "uint256" }
+    ],
+    "name": "EscrowDeposited",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      { "indexed": true, "internalType": "address", "name": "brand", "type": "address" },
+      { "indexed": false, "internalType": "uint256", "name": "totalAmount", "type": "uint256" },
+      { "indexed": false, "internalType": "uint256", "name": "codesCount", "type": "uint256" }
+    ],
+    "name": "ExpiredFundsReclaimed",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      { "indexed": true, "internalType": "address", "name": "user", "type": "address" },
+      { "indexed": false, "internalType": "string", "name": "cidIPFS", "type": "string" },
+      { "indexed": false, "internalType": "string", "name": "tipo", "type": "string" }
+    ],
+    "name": "FileStoredIPFS",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      { "indexed": true, "internalType": "bytes32", "name": "codeHash", "type": "bytes32" },
+      { "indexed": true, "internalType": "address", "name": "offender", "type": "address" },
+      { "indexed": false, "internalType": "string", "name": "cidTicketIPFS", "type": "string" },
+      { "indexed": false, "internalType": "uint32", "name": "newPoints", "type": "uint32" },
+      { "indexed": false, "internalType": "uint8", "name": "newTier", "type": "uint8" }
+    ],
+    "name": "FraudFlagged",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      { "indexed": true, "internalType": "address", "name": "brand", "type": "address" },
+      { "indexed": false, "internalType": "uint256", "name": "amount", "type": "uint256" }
+    ],
+    "name": "FundsWithdrawn",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      { "indexed": true, "internalType": "address", "name": "notary", "type": "address" },
+      { "indexed": false, "internalType": "string", "name": "publicKey", "type": "string" }
+    ],
+    "name": "NotaryPublicKeyUpdated",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      { "indexed": true, "internalType": "address", "name": "posTerminal", "type": "address" },
+      { "indexed": false, "internalType": "bool", "name": "authorized", "type": "bool" }
+    ],
+    "name": "PosTerminalAuthorizationChanged",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      { "indexed": true, "internalType": "address", "name": "winner", "type": "address" },
+      { "indexed": true, "internalType": "bytes32", "name": "codeHash", "type": "bytes32" },
+      { "indexed": false, "internalType": "uint256", "name": "amount", "type": "uint256" },
+      { "indexed": false, "internalType": "uint8", "name": "newTier", "type": "uint8" },
+      { "indexed": true, "internalType": "address", "name": "posTerminal", "type": "address" },
+      { "indexed": false, "internalType": "string", "name": "cidTicketIPFS", "type": "string" }
+    ],
+    "name": "RewardClaimed",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      { "indexed": true, "internalType": "uint256", "name": "campaignId", "type": "uint256" },
+      { "indexed": true, "internalType": "address", "name": "winner", "type": "address" },
+      { "indexed": true, "internalType": "bytes32", "name": "leafHash", "type": "bytes32" },
+      { "indexed": false, "internalType": "uint256", "name": "amount", "type": "uint256" },
+      { "indexed": false, "internalType": "uint8", "name": "newTier", "type": "uint8" },
+      { "indexed": false, "internalType": "address", "name": "posTerminal", "type": "address" },
+      { "indexed": false, "internalType": "string", "name": "cidTicketIPFS", "type": "string" }
+    ],
+    "name": "MerkleRewardClaimed",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      { "indexed": true, "internalType": "address", "name": "operator", "type": "address" },
+      { "indexed": true, "internalType": "address", "name": "from", "type": "address" },
+      { "indexed": true, "internalType": "address", "name": "to", "type": "address" },
+      { "indexed": false, "internalType": "uint256", "name": "id", "type": "uint256" },
+      { "indexed": false, "internalType": "uint256", "name": "value", "type": "uint256" }
+    ],
+    "name": "TransferSingle",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      { "indexed": false, "internalType": "string", "name": "value", "type": "string" },
+      { "indexed": true, "internalType": "uint256", "name": "id", "type": "uint256" }
+    ],
+    "name": "URI",
+    "type": "event"
+  },
+  {
+    "inputs": [],
+    "name": "SBT_BRONZE",
+    "outputs": [{ "internalType": "uint256", "name": "", "type": "uint256" }],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "SBT_GOLD",
+    "outputs": [{ "internalType": "uint256", "name": "", "type": "uint256" }],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "SBT_SILVER",
+    "outputs": [{ "internalType": "uint256", "name": "", "type": "uint256" }],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      { "internalType": "address", "name": "_brand", "type": "address" },
+      { "internalType": "bool", "name": "_status", "type": "bool" }
+    ],
+    "name": "authorizeBrand",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      { "internalType": "address", "name": "_pos", "type": "address" },
+      { "internalType": "bool", "name": "_status", "type": "bool" }
+    ],
+    "name": "authorizePosTerminal",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [{ "internalType": "address", "name": "", "type": "address" }],
+    "name": "authorizedBrands",
+    "outputs": [{ "internalType": "bool", "name": "", "type": "bool" }],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [{ "internalType": "address", "name": "", "type": "address" }],
+    "name": "authorizedPosTerminals",
+    "outputs": [{ "internalType": "bool", "name": "", "type": "bool" }],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [{ "internalType": "address", "name": "", "type": "address" }],
+    "name": "blacklisted",
+    "outputs": [{ "internalType": "bool", "name": "", "type": "bool" }],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [{ "internalType": "address", "name": "", "type": "address" }],
+    "name": "brandEscrow",
+    "outputs": [{ "internalType": "uint256", "name": "", "type": "uint256" }],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [{ "internalType": "address", "name": "", "type": "address" }],
+    "name": "claimCommits",
+    "outputs": [{ "internalType": "bytes32", "name": "", "type": "bytes32" }],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      { "internalType": "string", "name": "_code", "type": "string" },
+      { "internalType": "bytes32", "name": "_salt", "type": "bytes32" },
+      { "internalType": "string", "name": "_cidTicketIPFS", "type": "string" },
+      { "internalType": "bytes", "name": "_posSignature", "type": "bytes" }
+    ],
+    "name": "claimReward",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [{ "internalType": "address", "name": "", "type": "address" }],
+    "name": "commitBlock",
+    "outputs": [{ "internalType": "uint256", "name": "", "type": "uint256" }],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [{ "internalType": "bytes32", "name": "_blindCommit", "type": "bytes32" }],
+    "name": "commitClaim",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "contadorDocumentos",
+    "outputs": [{ "internalType": "uint256", "name": "", "type": "uint256" }],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "depositEscrow",
+    "outputs": [],
+    "stateMutability": "payable",
+    "type": "function"
+  },
+  {
+    "inputs": [{ "internalType": "bytes32", "name": "_codeHash", "type": "bytes32" }],
+    "name": "flagFraudulentTicket",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      { "internalType": "string", "name": "_code", "type": "string" },
+      { "internalType": "bytes32", "name": "_salt", "type": "bytes32" },
+      { "internalType": "address", "name": "_sender", "type": "address" }
+    ],
+    "name": "getBlindCommitHash",
+    "outputs": [{ "internalType": "bytes32", "name": "", "type": "bytes32" }],
+    "stateMutability": "pure",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      { "internalType": "string", "name": "_code", "type": "string" },
+      { "internalType": "bytes32", "name": "_salt", "type": "bytes32" }
+    ],
+    "name": "getPromoCodeHash",
+    "outputs": [{ "internalType": "bytes32", "name": "", "type": "bytes32" }],
+    "stateMutability": "pure",
+    "type": "function"
+  },
+  {
+    "inputs": [{ "internalType": "address", "name": "_user", "type": "address" }],
+    "name": "getRoleOf",
+    "outputs": [{ "internalType": "string", "name": "", "type": "string" }],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      { "internalType": "string", "name": "_code", "type": "string" },
+      { "internalType": "string", "name": "_cidTicketIPFS", "type": "string" },
+      { "internalType": "address", "name": "_customer", "type": "address" }
+    ],
+    "name": "getTicketSignHash",
+    "outputs": [{ "internalType": "bytes32", "name": "", "type": "bytes32" }],
+    "stateMutability": "pure",
+    "type": "function"
+  },
+  {
+    "inputs": [{ "internalType": "address", "name": "_user", "type": "address" }],
+    "name": "getUserProfile",
+    "outputs": [
+      { "internalType": "uint32", "name": "points", "type": "uint32" },
+      { "internalType": "uint8", "name": "tier", "type": "uint8" }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "notary",
+    "outputs": [{ "internalType": "address", "name": "", "type": "address" }],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "notaryPublicKey",
+    "outputs": [{ "internalType": "string", "name": "", "type": "string" }],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [{ "internalType": "address", "name": "_user", "type": "address" }],
+    "name": "obtenerHistorialIPFS",
+    "outputs": [
+      {
+        "components": [
+          { "internalType": "uint256", "name": "id", "type": "uint256" },
+          { "internalType": "string", "name": "cidIPFS", "type": "string" },
+          { "internalType": "string", "name": "tipo", "type": "string" },
+          { "internalType": "uint256", "name": "fecha", "type": "uint256" }
+        ],
+        "internalType": "struct PromoEscrowLoyaltyIPFS.DocumentoIPFS[]",
+        "name": "",
+        "type": "tuple[]"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [{ "internalType": "bytes32[]", "name": "_codeHashes", "type": "bytes32[]" }],
+    "name": "reclaimExpiredFunds",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      { "internalType": "bytes32[]", "name": "_codeHashes", "type": "bytes32[]" },
+      { "internalType": "address[]", "name": "_brands", "type": "address[]" },
+      { "internalType": "uint256[]", "name": "_amounts", "type": "uint256[]" },
+      { "internalType": "uint8[]", "name": "_tiersRequired", "type": "uint8[]" },
+      { "internalType": "uint256", "name": "_expirationTimestamp", "type": "uint256" },
+      { "internalType": "string", "name": "_cidActaIPFS", "type": "string" }
+    ],
+    "name": "registerWinningCodes",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [{ "internalType": "bytes32", "name": "", "type": "bytes32" }],
+    "name": "rewards",
+    "outputs": [
+      { "internalType": "uint256", "name": "amount", "type": "uint256" },
+      { "internalType": "address", "name": "brand", "type": "address" },
+      { "internalType": "bool", "name": "isClaimed", "type": "bool" },
+      { "internalType": "bool", "name": "isReclaimed", "type": "bool" },
+      { "internalType": "bool", "name": "isFraudulent", "type": "bool" },
+      { "internalType": "uint8", "name": "tierRequired", "type": "uint8" },
+      { "internalType": "uint256", "name": "expirationTimestamp", "type": "uint256" },
+      { "internalType": "address", "name": "winner", "type": "address" },
+      { "internalType": "string", "name": "cidActaIPFS", "type": "string" },
+      { "internalType": "string", "name": "cidTicketIPFS", "type": "string" }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [{ "internalType": "string", "name": "file", "type": "string" }],
+    "name": "setFileIPFS",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [{ "internalType": "string", "name": "_pubKey", "type": "string" }],
+    "name": "setNotaryPublicKey",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "storeAdmin",
+    "outputs": [{ "internalType": "address", "name": "", "type": "address" }],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [{ "internalType": "address", "name": "", "type": "address" }],
+    "name": "userFiles",
+    "outputs": [{ "internalType": "string", "name": "", "type": "string" }],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [{ "internalType": "address", "name": "", "type": "address" }],
+    "name": "users",
+    "outputs": [
+      { "internalType": "uint32", "name": "totalPoints", "type": "uint32" },
+      { "internalType": "uint8", "name": "tier", "type": "uint8" }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      { "internalType": "address", "name": "_account", "type": "address" },
+      { "internalType": "uint256", "name": "_id", "type": "uint256" }
+    ],
+    "name": "balanceOf",
+    "outputs": [{ "internalType": "uint256", "name": "", "type": "uint256" }],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      { "internalType": "address[]", "name": "_accounts", "type": "address[]" },
+      { "internalType": "uint256[]", "name": "_ids", "type": "uint256[]" }
+    ],
+    "name": "balanceOfBatch",
+    "outputs": [{ "internalType": "uint256[]", "name": "", "type": "uint256[]" }],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "campaignCount",
+    "outputs": [{ "internalType": "uint256", "name": "", "type": "uint256" }],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [{ "internalType": "uint256", "name": "", "type": "uint256" }],
+    "name": "campaigns",
+    "outputs": [
+      { "internalType": "bytes32", "name": "merkleRoot", "type": "bytes32" },
+      { "internalType": "address", "name": "brand", "type": "address" },
+      { "internalType": "uint256", "name": "rewardPerCode", "type": "uint256" },
+      { "internalType": "uint256", "name": "remainingBudget", "type": "uint256" },
+      { "internalType": "uint8", "name": "tierRequired", "type": "uint8" },
+      { "internalType": "uint256", "name": "expirationTimestamp", "type": "uint256" },
+      { "internalType": "bool", "name": "isReclaimed", "type": "bool" },
+      { "internalType": "string", "name": "cidManifiestoIPFS", "type": "string" }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      { "internalType": "uint256", "name": "_campaignId", "type": "uint256" },
+      { "internalType": "string", "name": "_code", "type": "string" },
+      { "internalType": "bytes32", "name": "_salt", "type": "bytes32" },
+      { "internalType": "bytes32[]", "name": "_merkleProof", "type": "bytes32[]" },
+      { "internalType": "string", "name": "_cidTicketIPFS", "type": "string" },
+      { "internalType": "bytes", "name": "_posSignature", "type": "bytes" }
+    ],
+    "name": "claimMerkleReward",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      { "internalType": "uint256", "name": "_campaignId", "type": "uint256" },
+      { "internalType": "bytes32", "name": "_leafHash", "type": "bytes32" }
+    ],
+    "name": "flagFraudulentMerkleTicket",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [{ "internalType": "address", "name": "_user", "type": "address" }],
+    "name": "getUserSBTs",
+    "outputs": [
+      { "internalType": "bool", "name": "bronze", "type": "bool" },
+      { "internalType": "bool", "name": "silver", "type": "bool" },
+      { "internalType": "bool", "name": "gold", "type": "bool" }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      { "internalType": "address", "name": "", "type": "address" },
+      { "internalType": "address", "name": "", "type": "address" }
+    ],
+    "name": "isApprovedForAll",
+    "outputs": [{ "internalType": "bool", "name": "", "type": "bool" }],
+    "stateMutability": "pure",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      { "internalType": "uint256", "name": "", "type": "uint256" },
+      { "internalType": "bytes32", "name": "", "type": "bytes32" }
+    ],
+    "name": "merkleClaims",
+    "outputs": [
+      { "internalType": "address", "name": "winner", "type": "address" },
+      { "internalType": "bool", "name": "fraudulent", "type": "bool" },
+      { "internalType": "string", "name": "ticketCid", "type": "string" }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [{ "internalType": "uint256", "name": "_campaignId", "type": "uint256" }],
+    "name": "reclaimExpiredCampaignFunds",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      { "internalType": "bytes32", "name": "_merkleRoot", "type": "bytes32" },
+      { "internalType": "address", "name": "_brand", "type": "address" },
+      { "internalType": "uint256", "name": "_rewardPerCode", "type": "uint256" },
+      { "internalType": "uint256", "name": "_maxCodes", "type": "uint256" },
+      { "internalType": "uint8", "name": "_tierRequired", "type": "uint8" },
+      { "internalType": "uint256", "name": "_expirationTimestamp", "type": "uint256" },
+      { "internalType": "string", "name": "_cidActaIPFS", "type": "string" },
+      { "internalType": "string", "name": "_cidManifiestoIPFS", "type": "string" }
+    ],
+    "name": "registerCampaign",
+    "outputs": [{ "internalType": "uint256", "name": "", "type": "uint256" }],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      { "internalType": "address", "name": "", "type": "address" },
+      { "internalType": "address", "name": "", "type": "address" },
+      { "internalType": "uint256[]", "name": "", "type": "uint256[]" },
+      { "internalType": "uint256[]", "name": "", "type": "uint256[]" },
+      { "internalType": "bytes", "name": "", "type": "bytes" }
+    ],
+    "name": "safeBatchTransferFrom",
+    "outputs": [],
+    "stateMutability": "pure",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      { "internalType": "address", "name": "", "type": "address" },
+      { "internalType": "address", "name": "", "type": "address" },
+      { "internalType": "uint256", "name": "", "type": "uint256" },
+      { "internalType": "uint256", "name": "", "type": "uint256" },
+      { "internalType": "bytes", "name": "", "type": "bytes" }
+    ],
+    "name": "safeTransferFrom",
+    "outputs": [],
+    "stateMutability": "pure",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "sbtBaseURI",
+    "outputs": [{ "internalType": "string", "name": "", "type": "string" }],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      { "internalType": "address", "name": "", "type": "address" },
+      { "internalType": "bool", "name": "", "type": "bool" }
+    ],
+    "name": "setApprovalForAll",
+    "outputs": [],
+    "stateMutability": "pure",
+    "type": "function"
+  },
+  {
+    "inputs": [{ "internalType": "string", "name": "_newUri", "type": "string" }],
+    "name": "setSbtBaseURI",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [{ "internalType": "bytes4", "name": "interfaceId", "type": "bytes4" }],
+    "name": "supportsInterface",
+    "outputs": [{ "internalType": "bool", "name": "", "type": "bool" }],
+    "stateMutability": "pure",
+    "type": "function"
+  },
+  {
+    "inputs": [{ "internalType": "uint256", "name": "", "type": "uint256" }],
+    "name": "uri",
+    "outputs": [{ "internalType": "string", "name": "", "type": "string" }],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "withdrawUnusedEscrow",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  }
+]

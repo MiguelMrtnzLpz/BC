@@ -1,0 +1,10 @@
+{
+  "name": "PromoEscrow Loyalty SBT — Nivel Plata",
+  "description": "Insignia Soulbound Token (ERC-1155 no transferible) que acredita fidelidad Nivel 1 (Plata, >= 200 puntos) en PromoEscrowLoyalty.",
+  "image": "ipfs://promoescrow-sbt/silver.svg",
+  "attributes": [
+    { "trait_type": "Tier", "value": "Plata" },
+    { "trait_type": "Soulbound", "value": "Non-Transferable" },
+    { "trait_type": "Min Points", "value": 200 }
+  ]
+}

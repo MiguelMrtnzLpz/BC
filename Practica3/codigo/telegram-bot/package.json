@@ -1,0 +1,13 @@
+{
+  "name": "promoescrow-telegram-bot",
+  "version": "1.0.0",
+  "description": "Monitor de eventos en tiempo real de PromoEscrowLoyaltyIPFS con alertas en Telegram",
+  "main": "bot.js",
+  "scripts": {
+    "start": "node bot.js"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.5",
+    "ethers": "^5.7.0"
+  }
+}

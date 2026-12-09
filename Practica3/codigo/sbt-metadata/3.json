@@ -1,0 +1,10 @@
+{
+  "name": "PromoEscrow Loyalty SBT — Nivel Oro",
+  "description": "Insignia Soulbound Token (ERC-1155 no transferible) que acredita fidelidad VIP Nivel 2 (Oro, >= 500 puntos) en PromoEscrowLoyalty.",
+  "image": "ipfs://promoescrow-sbt/gold.svg",
+  "attributes": [
+    { "trait_type": "Tier", "value": "Oro" },
+    { "trait_type": "Soulbound", "value": "Non-Transferable" },
+    { "trait_type": "Min Points", "value": 500 }
+  ]
+}

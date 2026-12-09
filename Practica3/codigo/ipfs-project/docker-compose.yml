@@ -1,0 +1,28 @@
+version: "3.8"
+
+# Arquitectura IPFS Anti-SPOF (Trabajo Tutelado - Nivel 1)
+# Levanta dos nodos IPFS Kubo independientes (Supermercado + Notario) con volúmenes persistentes
+# para eliminar el Punto Único de Fallo (SPOF) de un único contenedor local.
+
+services:
+  ipfs_supermercado:
+    image: ipfs/kubo:latest
+    container_name: ipfs_host
+    restart: unless-stopped
+    ports:
+      - "4001:4001"
+      - "127.0.0.1:5001:5001" # API administrativa vinculada SOLO a localhost
+      - "127.0.0.1:8080:8080" # Gateway HTTP local
+    volumes:
+      - ./ipfs-data-supermercado:/data/ipfs
+
+  ipfs_notario:
+    image: ipfs/kubo:latest
+    container_name: ipfs_notario
+    restart: unless-stopped
+    ports:
+      - "4002:4001"
+      - "127.0.0.1:5002:5001" # API réplica del Notario (solo localhost)
+      - "127.0.0.1:8081:8080" # Gateway HTTP secundario
+    volumes:
+      - ./ipfs-data-notario:/data/ipfs
