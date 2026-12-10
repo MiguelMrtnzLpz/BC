@@ -3,7 +3,6 @@ import "./App.css";
 import { create } from "kubo-rpc-client";
 import { ethers } from "ethers";
 import { Buffer } from "buffer";
-import logo from "./ethereumLogo.png";
 import { addresses, abis } from "./contracts/src";
 import {
   generateNotaryKeyPair,
@@ -18,42 +17,87 @@ import {
   getMerkleProof,
 } from "./utils/merkleTree";
 
+const EthLogo = ({ className }) => (
+  <svg
+    className={className}
+    viewBox="0 0 256 417"
+    xmlns="http://www.w3.org/2000/svg"
+    preserveAspectRatio="xMidYMid"
+  >
+    <polygon fill="#60A5FA" points="127.9611 0 125.1661 9.5 125.1661 285.168 127.9611 287.958 255.9231 212.32" />
+    <polygon fill="#93C5FD" points="127.962 0 0 212.32 127.962 287.959 127.962 154.158" />
+    <polygon fill="#818CF8" points="127.9611 312.1866 126.3861 314.1066 126.3861 412.3056 127.9611 416.9066 255.9991 236.5866" />
+    <polygon fill="#C4B5FD" points="127.962 416.9052 127.962 312.1852 0 236.5852" />
+    <polygon fill="#3B82F6" points="127.9611 287.9577 255.9211 212.3207 127.9611 154.1587" />
+    <polygon fill="#6366F1" points="0.0009 212.3208 127.9609 287.9578 127.9609 154.1588" />
+  </svg>
+);
+
 const ZERO_ADDRESS =
   "0x0000000000000000000000000000000000000000000000000000000000000000";
 const SEPOLIA_CHAIN_ID = 11155111;
-
 const TIER_NAMES = ["Bronce (Nivel 0)", "Plata (Nivel 1)", "Oro (Nivel 2)"];
 
 const ROLE_META = {
   STORE_ADMIN: {
-    label: "Administrador del Comercio (storeAdmin)",
+    label: "Portal Administrador",
+    shortLabel: "Admin Comercio",
     icon: "🏪",
-    defaultTab: "admin",
-    color: "#d29922",
+    color: "#f59e0b",
+    tabs: [
+      { id: "admin_brands", label: "🏷️ Marcas" },
+      { id: "admin_pos", label: "🧾 TPVs (Cajas)" },
+      { id: "campaigns_list", label: "📋 Campañas" },
+      { id: "ipfs", label: "📦 IPFS e Historial" },
+    ],
   },
   NOTARY: {
-    label: "Notario Auditor (notary)",
+    label: "Portal Notario Auditor",
+    shortLabel: "Notario Auditor",
     icon: "⚖️",
-    defaultTab: "notario",
-    color: "#a371f7",
+    color: "#a78bfa",
+    tabs: [
+      { id: "notary_rsa", label: "🔑 Clave RSA (RGPD)" },
+      { id: "notary_campaign", label: "🌳 Nueva Campaña Merkle" },
+      { id: "notary_audit", label: "🔓 Auditoría y Fraude" },
+      { id: "campaigns_list", label: "📋 Campañas" },
+      { id: "ipfs", label: "📦 IPFS e Historial" },
+    ],
   },
   BRAND: {
-    label: "Marca Proveedora Autorizada (brand)",
+    label: "Portal Marca Proveedora",
+    shortLabel: "Marca Proveedora",
     icon: "🏷️",
-    defaultTab: "marca",
-    color: "#2ea043",
+    color: "#10b981",
+    tabs: [
+      { id: "brand_escrow", label: "🏦 Gestión Escrow" },
+      { id: "brand_expired", label: "⏳ Campañas Caducadas" },
+      { id: "campaigns_list", label: "📋 Campañas" },
+      { id: "ipfs", label: "📦 IPFS e Historial" },
+    ],
   },
   POS_TERMINAL: {
-    label: "Terminal Punto de Venta (TPV / Caja)",
+    label: "Portal TPV — Caja Gadis",
+    shortLabel: "TPV / Caja",
     icon: "🧾",
-    defaultTab: "tpv",
-    color: "#f778ba",
+    color: "#f472b6",
+    tabs: [
+      { id: "tpv_sign", label: "✍️ Firmar Ticket" },
+      { id: "campaigns_list", label: "📋 Campañas" },
+      { id: "ipfs", label: "📦 IPFS e Historial" },
+    ],
   },
   CUSTOMER: {
-    label: "Cliente (customer)",
+    label: "Portal del Cliente",
+    shortLabel: "Cliente",
     icon: "🛒",
-    defaultTab: "canje",
-    color: "#58a6ff",
+    color: "#60a5fa",
+    tabs: [
+      { id: "customer_claim", label: "🎁 Canjear Premio" },
+      { id: "customer_sbt", label: "🏅 Mis Insignias SBT" },
+      { id: "campaigns_list", label: "📋 Campañas" },
+      { id: "ipfs", label: "📦 IPFS e Historial" },
+    ],
   },
 };
 
@@ -64,10 +108,16 @@ const IPFS_REPLICA_API =
 const IPFS_GATEWAY_URL =
   process.env.REACT_APP_IPFS_GATEWAY_URL || "http://127.0.0.1:8080/ipfs";
 
+const shortAddr = (a) => (a ? `${a.slice(0, 6)}...${a.slice(-4)}` : "");
+
 function App() {
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [account, setAccount] = useState("");
   const [chainId, setChainId] = useState(null);
   const [role, setRole] = useState("CUSTOMER");
+  const [activeSubTab, setActiveSubTab] = useState("customer_claim");
+  const [copiedText, setCopiedText] = useState("");
+
   const [isBlacklisted, setIsBlacklisted] = useState(false);
   const [storeAdmin, setStoreAdmin] = useState("");
   const [notaryAddress, setNotaryAddress] = useState("");
@@ -77,11 +127,10 @@ function App() {
   const [rawArrayBuffer, setRawArrayBuffer] = useState(null);
   const [fileName, setFileName] = useState("");
   const [fileMimeType, setFileMimeType] = useState("");
-  const [activeTab, setActiveTab] = useState("canje");
   const [statusMsg, setStatusMsg] = useState("");
   const [loading, setLoading] = useState(false);
 
-  // Conectividad IPFS (CORS seguro) y mitigación SPOF
+  // Conectividad IPFS y Pinning anti-SPOF
   const [ipfsConnected, setIpfsConnected] = useState(false);
   const [pinataJwt, setPinataJwt] = useState(
     process.env.REACT_APP_PINATA_JWT || ""
@@ -89,7 +138,7 @@ function App() {
   const [enableReplicaPin, setEnableReplicaPin] = useState(false);
   const [lastPinStatus, setLastPinStatus] = useState("");
 
-  // Perfil de fidelización, SBTs ERC-1155 y commit actual
+  // Perfil, SBTs y commits
   const [userProfile, setUserProfile] = useState({ points: 0, tier: 0 });
   const [userSBTs, setUserSBTs] = useState({
     bronze: false,
@@ -101,46 +150,54 @@ function App() {
   const [currentCommitHash, setCurrentCommitHash] = useState("");
   const [currentCommitBlock, setCurrentCommitBlock] = useState(0);
 
-  // Admin: autorizar Marcas y TPVs
+  // Admin
   const [brandToManage, setBrandToManage] = useState("");
   const [posToManage, setPosToManage] = useState("");
 
-  // Cliente: Canje seguro Merkle (AES-256-GCM + JSON IPFS + Commit-Reveal + Firma TPV)
+  // Cliente
   const [claimCampaignId, setClaimCampaignId] = useState(1);
   const [claimCode, setClaimCode] = useState("OFERTA2026");
   const [claimSalt, setClaimSalt] = useState("SALT123");
   const [claimMetadataCid, setClaimMetadataCid] = useState("");
   const [claimPosSignature, setClaimPosSignature] = useState("");
 
-  // TPV: Simulador de Caja Gadis (signMessage -> ecrecover)
+  // TPV
   const [posCustomerAddr, setPosCustomerAddr] = useState("");
   const [posCode, setPosCode] = useState("OFERTA2026");
   const [posTicketCid, setPosTicketCid] = useState("");
   const [generatedPosSig, setGeneratedPosSig] = useState("");
 
-  // Marca: Escrow y recuperación de campaña Merkle caducada
-  const [escrowDepositEth, setEscrowDepositEth] = useState("0.01");
+  // Marca
+  const [escrowDepositEth, setEscrowDepositEth] = useState("0.005");
   const [escrowBalanceEth, setEscrowBalanceEth] = useState("0");
   const [reclaimCampaignId, setReclaimCampaignId] = useState(1);
 
-  // Notario: Campaña Merkle masiva + Auditoría/Descifrado + Antifraude
+  // Notario
   const [notaryCodesCsv, setNotaryCodesCsv] = useState(
     "OFERTA2026, OFERTA2027, OFERTA2028, OFERTA2029"
   );
   const [notarySalt, setNotarySalt] = useState("SALT123");
   const [notaryBrandAddr, setNotaryBrandAddr] = useState("");
-  const [notaryAmountEth, setNotaryAmountEth] = useState("0.001");
+  const [notaryAmountEth, setNotaryAmountEth] = useState("0.0005");
   const [notaryTier, setNotaryTier] = useState(0);
   const [notaryDurationSec, setNotaryDurationSec] = useState(86400);
 
-  // Notario: Auditoría de tickets Merkle
+  // Auditoría
   const [auditCampaignId, setAuditCampaignId] = useState(1);
   const [auditCode, setAuditCode] = useState("OFERTA2026");
   const [auditSalt, setAuditSalt] = useState("SALT123");
   const [auditResult, setAuditResult] = useState(null);
 
-  // Historial IPFS
+  // Historial y listado completo de campañas
   const [historialIPFS, setHistorialIPFS] = useState([]);
+  const [campaignsList, setCampaignsList] = useState([]);
+  const [campaignFilter, setCampaignFilter] = useState("all"); // "all" | "active" | "expired"
+
+  const copyToClipboard = (text, label) => {
+    navigator.clipboard.writeText(text);
+    setCopiedText(label);
+    setTimeout(() => setCopiedText(""), 1800);
+  };
 
   const getContract = useCallback((withSigner = false) => {
     const provider = new ethers.providers.Web3Provider(window.ethereum);
@@ -156,9 +213,7 @@ function App() {
 
   const toBytes32Salt = (input) => {
     const trimmed = input.trim();
-    if (trimmed.startsWith("0x") && trimmed.length === 66) {
-      return trimmed;
-    }
+    if (trimmed.startsWith("0x") && trimmed.length === 66) return trimmed;
     return ethers.utils.formatBytes32String(trimmed);
   };
 
@@ -173,7 +228,7 @@ function App() {
   }, []);
 
   const loadUserData = useCallback(
-    async (currentAccount, autoSwitchTab = false) => {
+    async (currentAccount, resetSubTab = false) => {
       try {
         const addr = currentAccount || account;
         if (!addr || !window.ethereum) return;
@@ -200,9 +255,27 @@ function App() {
           const count = Number(await contract.campaignCount());
           setTotalCampaigns(count);
           if (count > 0) {
-            setClaimCampaignId(count);
-            setAuditCampaignId(count);
+            setClaimCampaignId((prev) => (prev > count ? count : prev));
+            setAuditCampaignId((prev) => (prev > count ? count : prev));
             setReclaimCampaignId(count);
+            const loaded = [];
+            for (let i = 1; i <= count; i++) {
+              const c = await contract.campaigns(i);
+              loaded.push({
+                id: i,
+                merkleRoot: c.merkleRoot,
+                brand: c.brand,
+                rewardPerCodeEth: ethers.utils.formatEther(c.rewardPerCode),
+                remainingBudgetEth: ethers.utils.formatEther(c.remainingBudget),
+                tierRequired: Number(c.tierRequired),
+                expirationTimestamp: Number(c.expirationTimestamp),
+                isReclaimed: Boolean(c.isReclaimed),
+                cidManifiestoIPFS: c.cidManifiestoIPFS,
+              });
+            }
+            setCampaignsList(loaded);
+          } else {
+            setCampaignsList([]);
           }
         }
 
@@ -212,12 +285,12 @@ function App() {
             detectedRole = await contract.getRoleOf(addr);
           }
         } catch (roleErr) {
-          console.warn("No se pudo detectar el rol on-chain:", roleErr.message);
+          console.warn("Aviso detectando rol:", roleErr.message);
         }
 
         setRole(detectedRole);
-        if (autoSwitchTab && ROLE_META[detectedRole]) {
-          setActiveTab(ROLE_META[detectedRole].defaultTab);
+        if (resetSubTab && ROLE_META[detectedRole]) {
+          setActiveSubTab(ROLE_META[detectedRole].tabs[0].id);
         }
 
         if (contract.getUserProfile) {
@@ -260,37 +333,66 @@ function App() {
     [account, getContract]
   );
 
+  // Login / Cambio de cuenta con MetaMask
+  const handleConnectWallet = async (forcePicker = false) => {
+    if (!window.ethereum) {
+      setStatusMsg("Error: MetaMask no detectado en el navegador.");
+      return;
+    }
+    setLoading(true);
+    try {
+      if (forcePicker) {
+        await window.ethereum.request({
+          method: "wallet_requestPermissions",
+          params: [{ eth_accounts: {} }],
+        });
+      }
+      const accounts = await window.ethereum.request({
+        method: "eth_requestAccounts",
+      });
+      if (accounts.length > 0) {
+        setAccount(accounts[0]);
+        setIsLoggedIn(true);
+        setStatusMsg("");
+        await loadUserData(accounts[0], true);
+      }
+    } catch (err) {
+      setStatusMsg(`Error conectando con MetaMask: ${err.message}`);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleLogout = () => {
+    setIsLoggedIn(false);
+    setStatusMsg("");
+  };
+
+  const handleSwitchToSepolia = async () => {
+    if (!window.ethereum) return;
+    try {
+      await window.ethereum.request({
+        method: "wallet_switchEthereumChain",
+        params: [{ chainId: "0xaa36a7" }], // 11155111 = Sepolia
+      });
+    } catch (err) {
+      setStatusMsg(`Error cambiando a Sepolia: ${err.message}`);
+    }
+  };
+
   useEffect(() => {
     checkIPFSHealth();
-
-    async function connectWallet() {
-      if (!window.ethereum) {
-        setStatusMsg("MetaMask no detectado en el navegador.");
-        return;
-      }
-      try {
-        const accounts = await window.ethereum.request({
-          method: "eth_requestAccounts",
-        });
-        if (accounts.length > 0) {
-          setAccount(accounts[0]);
-          await loadUserData(accounts[0], true);
-        }
-      } catch (err) {
-        console.error("Error conectando con MetaMask:", err);
-      }
-    }
-    connectWallet();
 
     if (window.ethereum) {
       const handleAccountsChanged = async (accounts) => {
         if (accounts.length > 0) {
           setAccount(accounts[0]);
-          setStatusMsg(`Cuenta cambiada en MetaMask: ${accounts[0]}`);
+          setIsLoggedIn(true);
+          setStatusMsg(`Sesión cambiada a ${shortAddr(accounts[0])}`);
           await loadUserData(accounts[0], true);
         } else {
           setAccount("");
-          setRole("CUSTOMER");
+          setIsLoggedIn(false);
         }
       };
       const handleChainChanged = () => window.location.reload();
@@ -351,7 +453,7 @@ function App() {
     setLastPinStatus(
       pinBadges.length > 1
         ? `📌 Replicado en: ${pinBadges.join(" + ")}`
-        : "⚠️ Solo en nodo local Docker (SPOF en PoC; activar Pinata/Réplica en producción)"
+        : "📌 Guardado en nodo local Docker (puedes activar réplica 5002 / Pinata en la pestaña IPFS)"
     );
     setIpfsConnected(true);
     return cidStr;
@@ -372,7 +474,7 @@ function App() {
   };
 
   // ==========================================
-  //  0. ADMIN: AUTORIZAR MARCAS Y TPVS
+  //  ACCIONES ON-CHAIN / OFF-CHAIN
   // ==========================================
   const handleAuthorizeBrand = async (status) => {
     if (!ethers.utils.isAddress(brandToManage)) {
@@ -381,12 +483,13 @@ function App() {
     }
     setLoading(true);
     try {
+      setStatusMsg("Confirmando autorización de Marca en Sepolia...");
       const tx = await getContract(true).authorizeBrand(brandToManage, status);
       await tx.wait();
       setStatusMsg(
         status
-          ? `✅ Marca ${brandToManage} autorizada correctamente.`
-          : `🚫 Marca ${brandToManage} revocada.`
+          ? `✅ Marca ${shortAddr(brandToManage)} autorizada correctamente.`
+          : `🚫 Marca ${shortAddr(brandToManage)} revocada.`
       );
       if (status) setNotaryBrandAddr(brandToManage);
       await loadUserData(account);
@@ -404,6 +507,7 @@ function App() {
     }
     setLoading(true);
     try {
+      setStatusMsg("Confirmando autorización de TPV en Sepolia...");
       const tx = await getContract(true).authorizePosTerminal(
         posToManage,
         status
@@ -411,8 +515,8 @@ function App() {
       await tx.wait();
       setStatusMsg(
         status
-          ? `✅ TPV (Caja) ${posToManage} autorizado correctamente.`
-          : `🚫 TPV ${posToManage} revocado.`
+          ? `✅ TPV (Caja) ${shortAddr(posToManage)} autorizado correctamente.`
+          : `🚫 TPV ${shortAddr(posToManage)} revocado.`
       );
       await loadUserData(account);
     } catch (error) {
@@ -422,9 +526,6 @@ function App() {
     }
   };
 
-  // ==========================================
-  //  1. CLIENTE: CIFRADO AES-GCM + COMMIT-REVEAL + CANJE MERKLE + SBT
-  // ==========================================
   const handleEncryptAndUploadTicket = async () => {
     if (!rawArrayBuffer) {
       alert("Selecciona primero el archivo del ticket de compra.");
@@ -438,7 +539,7 @@ function App() {
       const { encryptedBytes, ivBase64, encryptedAesKeyBase64 } =
         await encryptTicketForNotary(rawArrayBuffer, notaryPubKeyOnChain);
 
-      setStatusMsg("2/3 Subiendo binario cifrado del ticket a IPFS (fileCid)...");
+      setStatusMsg("2/3 Subiendo binario cifrado del ticket a IPFS...");
       const fileCid = await uploadToIPFSNode(
         encryptedBytes,
         `${fileName || "ticket"}.enc`
@@ -447,9 +548,7 @@ function App() {
       const saltBytes32 = toBytes32Salt(claimSalt);
       const leafHash = computePromoLeaf(claimCode, saltBytes32);
 
-      setStatusMsg(
-        "3/3 Empaquetando envoltorio JSON estructurado y subiendo a IPFS..."
-      );
+      setStatusMsg("3/3 Subiendo envoltorio JSON estructurado a IPFS...");
       const envelope = buildTicketMetadataEnvelope({
         campaignCodeHash: leafHash,
         customerAddress: account,
@@ -471,7 +570,7 @@ function App() {
       setPosCode(claimCode);
       setIpfsHash(metadataCid);
       setStatusMsg(
-        `🔐 Ticket cifrado (fileCid: ${fileCid}) y JSON subido (metadataCid: ${metadataCid}). Ahora envía el Commit y solicita la firma del TPV.`
+        `🔐 Ticket cifrado (fileCid: ${fileCid}) y JSON subido (metadataCid: ${metadataCid}).`
       );
     } catch (error) {
       setStatusMsg(`Error cifrando/subiendo ticket: ${error.message}`);
@@ -494,7 +593,7 @@ function App() {
       const tx = await getContract(true).commitClaim(blindCommit);
       await tx.wait();
       setStatusMsg(
-        `🛡️ Commit registrado. Espera 1 bloque (≈12 s en Sepolia) y ejecuta el Paso 3 (claimMerkleReward) con la firma del TPV.`
+        `🛡️ Commit registrado. Ahora cambia a la cuenta TPV para firmar el ticket y vuelve para reclamar.`
       );
       await loadUserData(account);
     } catch (error) {
@@ -523,7 +622,7 @@ function App() {
       }
 
       setStatusMsg(
-        `1/2 Descargando Manifiesto Merkle desde IPFS (${camp.cidManifiestoIPFS}) y calculando merkleProof O(log N)...`
+        `1/2 Descargando Manifiesto Merkle desde IPFS y calculando merkleProof O(log N)...`
       );
       const manifestResp = await fetch(
         `${IPFS_GATEWAY_URL}/${camp.cidManifiestoIPFS}`
@@ -551,7 +650,7 @@ function App() {
       await tx.wait();
 
       setStatusMsg(
-        `🎉🌳 ¡Premio Merkle canjeado (Campaña #${claimCampaignId})! Has recibido el ETH, +100 pts y tu Insignia Soulbound Token (ERC-1155).`
+        `🎉🌳 ¡Premio Merkle canjeado (Campaña #${claimCampaignId})! Has recibido ETH, +100 pts y tu Insignia SBT ERC-1155.`
       );
       await loadUserData(account);
     } catch (error) {
@@ -561,7 +660,6 @@ function App() {
     }
   };
 
-  // Prueba en vivo de que el SBT ERC-1155 es NO TRANSFERIBLE
   const handleTestSbtTransfer = async () => {
     setLoading(true);
     try {
@@ -575,7 +673,7 @@ function App() {
       setStatusMsg("Error inesperado: la transferencia debería haberse bloqueado.");
     } catch (error) {
       setStatusMsg(
-        `✅ Protección SBT verificada: el Smart Contract bloqueó la transferencia con -> "${
+        `✅ Protección SBT verificada: el contrato bloqueó la transferencia -> "${
           error.reason || error.message
         }"`
       );
@@ -584,9 +682,6 @@ function App() {
     }
   };
 
-  // ==========================================
-  //  2. TPV (CAJA GADIS): FIRMA DIGITAL (signMessage)
-  // ==========================================
   const handlePosSignTicket = async (e) => {
     e.preventDefault();
     if (!ethers.utils.isAddress(posCustomerAddr)) {
@@ -613,7 +708,7 @@ function App() {
       setGeneratedPosSig(signature);
       setClaimPosSignature(signature);
       setStatusMsg(
-        `✍️ Ticket firmado por el TPV (${account}). Firma copiada automáticamente a la pestaña Cliente.`
+        `✍️ Ticket firmado por el TPV (${shortAddr(account)}). Firma guardada automáticamente para el Cliente.`
       );
     } catch (error) {
       setStatusMsg(`Error firmando ticket en TPV: ${error.message}`);
@@ -622,18 +717,16 @@ function App() {
     }
   };
 
-  // ==========================================
-  //  3. MARCA: ESCROW Y RECUPERACIÓN CAMPAÑA MERKLE CADUCADA
-  // ==========================================
   const handleDepositEscrow = async (e) => {
     e.preventDefault();
     setLoading(true);
     try {
+      setStatusMsg(`Depositando ${escrowDepositEth} ETH en Escrow...`);
       const tx = await getContract(true).depositEscrow({
         value: ethers.utils.parseEther(escrowDepositEth),
       });
       await tx.wait();
-      setStatusMsg(`¡Depósito de ${escrowDepositEth} ETH en Escrow completado!`);
+      setStatusMsg(`✅ ¡Depósito de ${escrowDepositEth} ETH en Escrow completado!`);
       await loadUserData(account);
     } catch (error) {
       setStatusMsg(`Error: ${error.reason || error.message}`);
@@ -645,9 +738,10 @@ function App() {
   const handleWithdrawEscrow = async () => {
     setLoading(true);
     try {
+      setStatusMsg("Retirando saldo sobrante del Escrow...");
       const tx = await getContract(true).withdrawUnusedEscrow();
       await tx.wait();
-      setStatusMsg("¡Fondos sobrantes de Escrow retirados correctamente!");
+      setStatusMsg("✅ ¡Fondos sobrantes de Escrow retirados correctamente!");
       await loadUserData(account);
     } catch (error) {
       setStatusMsg(`Error: ${error.reason || error.message}`);
@@ -668,7 +762,7 @@ function App() {
       );
       await tx.wait();
       setStatusMsg(
-        `⏳ ¡Presupuesto no canjeado de la Campaña #${reclaimCampaignId} devuelto a tu wallet!`
+        `✅ ¡Presupuesto no canjeado de la Campaña #${reclaimCampaignId} devuelto a tu wallet!`
       );
       await loadUserData(account);
     } catch (error) {
@@ -680,15 +774,12 @@ function App() {
     }
   };
 
-  // ==========================================
-  //  4. NOTARIO: CLAVE RSA, CAMPAÑA MERKLE MASIVA, AUDITORÍA Y FRAUDE
-  // ==========================================
   const handleGenerateAndPublishNotaryKey = async () => {
     setLoading(true);
     try {
       setStatusMsg("Generando par RSA-OAEP (2048 bits) en el navegador...");
       const { pubKeyBase64 } = await generateNotaryKeyPair();
-      setStatusMsg("Publicando clave pública RSA en Sepolia...");
+      setStatusMsg("Publicando clave pública RSA del Notario en Sepolia...");
       const tx = await getContract(true).setNotaryPublicKey(pubKeyBase64);
       await tx.wait();
       setNotaryPubKeyOnChain(pubKeyBase64);
@@ -758,10 +849,7 @@ function App() {
 
       const rewardWei = ethers.utils.parseEther(notaryAmountEth);
       setStatusMsg(
-        `3/3 Registrando únicamente la Merkle Root (${root.slice(
-          0,
-          14
-        )}...) en Sepolia (ahorro >90 % gas)...`
+        `3/3 Registrando Merkle Root (${root.slice(0, 14)}...) en Sepolia...`
       );
 
       const tx = await getContract(true).registerCampaign(
@@ -778,10 +866,7 @@ function App() {
 
       setIpfsHash(cidManifiesto);
       setStatusMsg(
-        `🌳 ¡Campaña Merkle registrada! ${leaves.length} códigos condensados en 1 Merkle Root (${root.slice(
-          0,
-          14
-        )}...) | Manifiesto IPFS: ${cidManifiesto}`
+        `🌳 ¡Campaña Merkle registrada! ${leaves.length} códigos en 1 raíz | Manifiesto IPFS: ${cidManifiesto}`
       );
       await loadUserData(account);
     } catch (error) {
@@ -811,24 +896,20 @@ function App() {
         return;
       }
 
-      const winner = rec.winner;
-      const metadataCid = rec.ticketCid;
-      const isFraudulent = rec.fraudulent;
-
       setStatusMsg(
         "Descargando JSON de metadatos y descifrando ticket con RSA-OAEP + AES-256-GCM..."
       );
       const decrypted = await decryptTicketAsNotary(
-        metadataCid,
+        rec.ticketCid,
         IPFS_GATEWAY_URL
       );
 
       setAuditResult({
         campaignId: cId,
         leafHash,
-        winner,
-        isFraudulent,
-        metadataCid,
+        winner: rec.winner,
+        isFraudulent: rec.fraudulent,
+        metadataCid: rec.ticketCid,
         ...decrypted,
       });
       setStatusMsg("🔓 Ticket descifrado correctamente en el navegador del Notario.");
@@ -844,7 +925,7 @@ function App() {
     setLoading(true);
     try {
       setStatusMsg(
-        `Marcando fraude en Campaña #${auditResult.campaignId}: degradando Tier, quemando SBT y añadiendo a blacklisted...`
+        `Sancionando fraude en Campaña #${auditResult.campaignId}: degradando Tier, quemando SBT y añadiendo a blacklisted...`
       );
       const tx = await getContract(true).flagFraudulentMerkleTicket(
         auditResult.campaignId,
@@ -853,7 +934,9 @@ function App() {
       await tx.wait();
       setAuditResult({ ...auditResult, isFraudulent: true });
       setStatusMsg(
-        `🚨 Fraude sancionado: -100 pts, SBT quemado (burn) y cuenta ${auditResult.winner} añadida a blacklisted.`
+        `🚨 Fraude sancionado: -100 pts, SBT quemado (burn) y cuenta ${shortAddr(
+          auditResult.winner
+        )} añadida a blacklisted.`
       );
       await loadUserData(account);
     } catch (error) {
@@ -863,7 +946,6 @@ function App() {
     }
   };
 
-  // 5. Subida directa IPFS (setFileIPFS)
   const handleBasicIPFSUpload = async (e) => {
     e.preventDefault();
     if (!file) {
@@ -872,11 +954,12 @@ function App() {
     }
     setLoading(true);
     try {
+      setStatusMsg("Subiendo archivo a IPFS y registrando en Sepolia...");
       const cid = await uploadToIPFSNode(file, fileName || "archivo.bin");
       const tx = await getContract(true).setFileIPFS(cid);
       await tx.wait();
       setIpfsHash(cid);
-      setStatusMsg(`Archivo guardado en IPFS y Ethereum con CID: ${cid}`);
+      setStatusMsg(`✅ Archivo guardado en IPFS y Ethereum con CID: ${cid}`);
       await loadUserData(account);
     } catch (error) {
       setStatusMsg(`Error: ${error.reason || error.message}`);
@@ -887,11 +970,13 @@ function App() {
 
   const roleInfo = ROLE_META[role] || ROLE_META.CUSTOMER;
   const isSepolia = chainId === SEPOLIA_CHAIN_ID;
+  const progressPct = Math.min(100, Math.round((userProfile.points / 500) * 100));
 
   const getStatusClass = () => {
     if (loading) return "status-box loading";
     const lower = statusMsg.toLowerCase();
-    if (lower.startsWith("error") || lower.includes("error ")) return "status-box error";
+    if (lower.startsWith("error") || lower.includes("error "))
+      return "status-box error";
     if (
       statusMsg.includes("✅") ||
       statusMsg.includes("🎉") ||
@@ -900,6 +985,7 @@ function App() {
       statusMsg.includes("🌳") ||
       statusMsg.includes("🛡️") ||
       statusMsg.includes("✍️") ||
+      statusMsg.includes("🔐") ||
       statusMsg.includes("¡")
     ) {
       return "status-box success";
@@ -907,297 +993,410 @@ function App() {
     return "status-box";
   };
 
-  return (
-    <div className="App">
-      <header className="App-header">
-        <div className="top-bar">
-          <img src={logo} className="App-logo-small" alt="logo" />
-          <div>
-            <h2>PromoEscrowLoyalty + IPFS (Trabajo Tutelado Completo)</h2>
-            <p className="subtitle">
-              Merkle Tree · Soulbound Tokens (ERC-1155) · RGPD (AES-256-GCM + RSA)
-              · Commit-Reveal · Firma TPV · Antifraude
+  // ==========================================
+  //  PANTALLA DE LOGIN WEB3 (SI NO HAY SESIÓN)
+  // ==========================================
+  if (!isLoggedIn) {
+    return (
+      <div className="App">
+        <div className="App-header login-screen">
+          <div className="login-card">
+            <EthLogo className="login-logo" />
+            <h1 className="login-title">PromoEscrowLoyalty + IPFS</h1>
+            <p className="login-subtitle">
+              Plataforma descentralizada de promociones en supermercado con custodia
+              Escrow, privacidad RGPD, firma en TPV e insignias Soulbound Token.
+            </p>
+
+            <div className="feature-chips">
+              <span className="chip">🌳 Árbol de Merkle</span>
+              <span className="chip">🔐 Cifrado AES-256-GCM + RSA</span>
+              <span className="chip">🛡️ Commit-Reveal</span>
+              <span className="chip">🧾 Firma TPV (ecrecover)</span>
+              <span className="chip">🏅 SBT ERC-1155</span>
+            </div>
+
+            <button
+              type="button"
+              className="btn-primary btn-login"
+              onClick={() => handleConnectWallet(false)}
+              disabled={loading}
+            >
+              {loading ? "Conectando con MetaMask..." : "🦊 Iniciar Sesión con MetaMask"}
+            </button>
+
+            <div className="login-status-row">
+              <span>
+                {ipfsConnected
+                  ? "🟢 Nodo IPFS Local 5001 (CORS seguro)"
+                  : "🔴 Nodo IPFS Local desconectado"}
+              </span>
+              <span>🌐 Red objetivo: Ethereum Sepolia</span>
+            </div>
+
+            <p className="login-hint">
+              La plataforma detectará automáticamente tu rol on-chain (
+              <strong>Admin</strong>, <strong>Notario</strong>,{" "}
+              <strong>Marca</strong>, <strong>TPV</strong> o{" "}
+              <strong>Cliente</strong>) y abrirá tu portal dedicado.
             </p>
           </div>
         </div>
+      </div>
+    );
+  }
 
-        {/* Banner de Estado */}
-        <div className="profile-banner">
-          <div className="wallet-row">
+  // ==========================================
+  //  PORTAL PRINCIPAL SEGÚN EL ROL LOGUEADO
+  // ==========================================
+  return (
+    <div className="App">
+      <div className="App-header">
+        {/* Barra Superior Compacta */}
+        <nav className="navbar">
+          <div className="nav-brand">
+            <EthLogo className="App-logo-small" />
             <div>
-              <strong>Tu Wallet:</strong>{" "}
-              <code>{account || "No conectada"}</code>
-            </div>
-            <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
-              {isBlacklisted && (
-                <span
-                  className="role-pill"
-                  style={{ borderColor: "#f85149", color: "#f85149" }}
-                >
-                  🚨 LISTA NEGRA
-                </span>
-              )}
+              <h2>PromoEscrowLoyalty</h2>
               <span
-                className="role-pill"
-                style={{ borderColor: roleInfo.color, color: roleInfo.color }}
+                className="portal-label"
+                style={{ color: roleInfo.color }}
               >
                 {roleInfo.icon} {roleInfo.label}
               </span>
             </div>
           </div>
 
-          <div className="profile-metrics">
-            <span className="badge">
-              {isSepolia ? "🟢 Red: Sepolia" : `⚠️ Red ID: ${chainId || "?"}`}
+          <div className="nav-actions">
+            {isSepolia ? (
+              <span className="nav-pill">🟢 Sepolia</span>
+            ) : (
+              <button
+                type="button"
+                className="nav-pill"
+                style={{
+                  cursor: "pointer",
+                  borderColor: "#f59e0b",
+                  color: "#fde68a",
+                }}
+                onClick={handleSwitchToSepolia}
+              >
+                ⚠️ Red {chainId || "?"} — Cambiar a Sepolia
+              </button>
+            )}
+            <span className="nav-pill">
+              {ipfsConnected ? "🟢 IPFS 5001" : "🔴 IPFS"}
             </span>
-            <span className="badge">
-              {ipfsConnected
-                ? "🟢 IPFS Local 5001 (CORS: localhost:3000)"
-                : "🔴 IPFS Local desconectado"}
-            </span>
-            <span className="badge">
-              🌳 Campañas Merkle: <strong>{totalCampaigns}</strong>
-            </span>
-            <span className="badge">
-              🏆 Tier: <strong>{TIER_NAMES[userProfile.tier] || "Bronce"}</strong>{" "}
-              ({userProfile.points} pts)
-            </span>
-            <span className="badge">
-              🏦 Escrow: <strong>{escrowBalanceEth} ETH</strong>
-            </span>
+            <button
+              type="button"
+              className="nav-wallet-btn"
+              onClick={() => copyToClipboard(account, "wallet")}
+              title="Copiar dirección"
+            >
+              <code>{shortAddr(account)}</code>
+              <span>{copiedText === "wallet" ? "✓" : "📋"}</span>
+            </button>
+            <button
+              type="button"
+              className="btn-ghost"
+              onClick={() => handleConnectWallet(true)}
+            >
+              🔄 Cambiar Cuenta
+            </button>
+            <button
+              type="button"
+              className="btn-ghost btn-logout"
+              onClick={handleLogout}
+            >
+              🚪 Salir
+            </button>
           </div>
+        </nav>
 
-          {/* Insignias Soulbound Tokens (ERC-1155) en cabecera */}
-          <div className="sbt-row">
-            <span className={userSBTs.bronze ? "sbt-pill owned-bronze" : "sbt-pill"}>
-              🥉 SBT Bronce (#1) {userSBTs.bronze ? "✓" : "🔒"}
-            </span>
-            <span className={userSBTs.silver ? "sbt-pill owned-silver" : "sbt-pill"}>
-              🥈 SBT Plata (#2) {userSBTs.silver ? "✓" : "🔒"}
-            </span>
-            <span className={userSBTs.gold ? "sbt-pill owned-gold" : "sbt-pill"}>
-              🥇 SBT Oro (#3) {userSBTs.gold ? "✓" : "🔒"}
-            </span>
-          </div>
+        {/* Tarjetas KPI específicas del Rol */}
+        <div className="kpi-grid">
+          {role === "CUSTOMER" && (
+            <>
+              <div className="kpi-card">
+                <span className="kpi-label">Categoría (Tier)</span>
+                <strong className="kpi-value">
+                  {TIER_NAMES[userProfile.tier] || "Bronce"}
+                </strong>
+              </div>
+              <div className="kpi-card">
+                <span className="kpi-label">Puntos de Fidelidad</span>
+                <strong className="kpi-value">{userProfile.points} pts</strong>
+                <div className="progress-track">
+                  <div
+                    className="progress-fill"
+                    style={{ width: `${progressPct}%` }}
+                  />
+                </div>
+                <small className="kpi-sub">
+                  Plata: 200 pts · Oro: 500 pts
+                </small>
+              </div>
+              <div className="kpi-card">
+                <span className="kpi-label">Insignias SBT Activas</span>
+                <div className="sbt-mini-row">
+                  <span className={userSBTs.bronze ? "sbt-mini on" : "sbt-mini"}>
+                    🥉
+                  </span>
+                  <span className={userSBTs.silver ? "sbt-mini on" : "sbt-mini"}>
+                    🥈
+                  </span>
+                  <span className={userSBTs.gold ? "sbt-mini on" : "sbt-mini"}>
+                    🥇
+                  </span>
+                </div>
+                {isBlacklisted && (
+                  <small style={{ color: "#fb7185", fontWeight: 700 }}>
+                    🚨 CUENTA EN LISTA NEGRA
+                  </small>
+                )}
+              </div>
+            </>
+          )}
 
-          {notaryAddress && (
-            <small style={{ color: "#8b949e" }}>
-              Admin: <code>{storeAdmin}</code> | Notario:{" "}
-              <code>{notaryAddress}</code> | RSA:{" "}
-              {notaryPubKeyOnChain ? "✅" : "⏳"}
-            </small>
+          {role === "BRAND" && (
+            <>
+              <div className="kpi-card">
+                <span className="kpi-label">Saldo Escrow Disponible</span>
+                <strong className="kpi-value">{escrowBalanceEth} ETH</strong>
+              </div>
+              <div className="kpi-card">
+                <span className="kpi-label">Campañas Merkle Totales</span>
+                <strong className="kpi-value">{totalCampaigns}</strong>
+              </div>
+            </>
+          )}
+
+          {role === "NOTARY" && (
+            <>
+              <div className="kpi-card">
+                <span className="kpi-label">Clave Pública RSA (RGPD)</span>
+                <strong className="kpi-value">
+                  {notaryPubKeyOnChain ? "✅ Publicada" : "⏳ Pendiente"}
+                </strong>
+              </div>
+              <div className="kpi-card">
+                <span className="kpi-label">Clave Privada Local</span>
+                <strong className="kpi-value">
+                  {hasLocalNotaryPrivateKey() ? "✅ Lista" : "❌ No generada"}
+                </strong>
+              </div>
+              <div className="kpi-card">
+                <span className="kpi-label">Campañas Registradas</span>
+                <strong className="kpi-value">{totalCampaigns}</strong>
+              </div>
+            </>
+          )}
+
+          {(role === "STORE_ADMIN" || role === "POS_TERMINAL") && (
+            <>
+              <div className="kpi-card">
+                <span className="kpi-label">Rol Activo Verificado</span>
+                <strong className="kpi-value" style={{ color: roleInfo.color }}>
+                  {roleInfo.icon} {roleInfo.shortLabel}
+                </strong>
+              </div>
+              <div className="kpi-card">
+                <span className="kpi-label">Campañas Merkle en Cadena</span>
+                <strong className="kpi-value">{totalCampaigns}</strong>
+              </div>
+            </>
           )}
         </div>
 
-        {/* Pestañas por Actor */}
+        {/* Sub-pestañas EXCLUSIVAS del Rol Conectado */}
         <div className="tabs">
-          <button
-            className={activeTab === "admin" ? "tab-btn active" : "tab-btn"}
-            onClick={() => setActiveTab("admin")}
-          >
-            🏪 0. Admin {role !== "STORE_ADMIN" ? "🔒" : ""}
-          </button>
-          <button
-            className={activeTab === "canje" ? "tab-btn active" : "tab-btn"}
-            onClick={() => setActiveTab("canje")}
-          >
-            🛒 1. Cliente + SBT {role !== "CUSTOMER" ? "🔒" : ""}
-          </button>
-          <button
-            className={activeTab === "tpv" ? "tab-btn active" : "tab-btn"}
-            onClick={() => setActiveTab("tpv")}
-          >
-            🧾 2. TPV Caja {role !== "POS_TERMINAL" ? "🔒" : ""}
-          </button>
-          <button
-            className={activeTab === "marca" ? "tab-btn active" : "tab-btn"}
-            onClick={() => setActiveTab("marca")}
-          >
-            🏷️ 3. Marca {role !== "BRAND" ? "🔒" : ""}
-          </button>
-          <button
-            className={activeTab === "notario" ? "tab-btn active" : "tab-btn"}
-            onClick={() => setActiveTab("notario")}
-          >
-            ⚖️ 4. Notario Merkle {role !== "NOTARY" ? "🔒" : ""}
-          </button>
-          <button
-            className={activeTab === "ipfs" ? "tab-btn active" : "tab-btn"}
-            onClick={() => {
-              setActiveTab("ipfs");
-              loadUserData(account);
-              checkIPFSHealth();
-            }}
-          >
-            📦 5. IPFS e Historial
-          </button>
+          {roleInfo.tabs.map((tab) => (
+            <button
+              key={tab.id}
+              className={
+                activeSubTab === tab.id ? "tab-btn active" : "tab-btn"
+              }
+              onClick={() => {
+                setActiveSubTab(tab.id);
+                if (tab.id === "ipfs" || tab.id === "campaigns_list") {
+                  loadUserData(account);
+                  checkIPFSHealth();
+                }
+              }}
+            >
+              {tab.label}
+            </button>
+          ))}
         </div>
 
-        {/* PESTAÑA 0: ADMIN */}
-        {activeTab === "admin" && (
+        {/* ================= ADMIN ================= */}
+        {activeSubTab === "admin_brands" && (
           <div className="card">
-            <h3>Administrador del Comercio (<code>onlyStoreAdmin</code>)</h3>
-            {role !== "STORE_ADMIN" && (
-              <div className="role-warning">
-                🔒 Conecta la cuenta de Administrador (<code>{storeAdmin}</code>) en MetaMask.
-              </div>
-            )}
-            <div className="section-block">
-              <h4>1. Autorizar / Revocar Marcas Proveedoras</h4>
-              <div className="form-vertical">
+            <h3>🏷️ Autorizar / Revocar Marcas Proveedoras</h3>
+            <p className="card-desc">
+              Solo las direcciones autorizadas por <code>storeAdmin</code> pueden
+              depositar fondos en Escrow y financiar campañas promocionales.
+            </p>
+            <div className="form-vertical">
+              <label>
+                Dirección Ethereum de la Marca:
                 <input
                   type="text"
                   value={brandToManage}
                   onChange={(e) => setBrandToManage(e.target.value)}
                   placeholder="0x... (Wallet de la Marca)"
                 />
-                <div style={{ display: "flex", gap: "10px" }}>
-                  <button
-                    type="button"
-                    className="btn-primary"
-                    style={{ flex: 1 }}
-                    disabled={loading || role !== "STORE_ADMIN"}
-                    onClick={() => handleAuthorizeBrand(true)}
-                  >
-                    ✅ Autorizar Marca
-                  </button>
-                  <button
-                    type="button"
-                    className="btn-primary"
-                    style={{ flex: 1, background: "#da3633" }}
-                    disabled={loading || role !== "STORE_ADMIN"}
-                    onClick={() => handleAuthorizeBrand(false)}
-                  >
-                    🚫 Revocar Marca
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <div className="section-block">
-              <h4>2. Autorizar / Revocar Terminales TPV (Cajas Gadis)</h4>
-              <div className="form-vertical">
-                <input
-                  type="text"
-                  value={posToManage}
-                  onChange={(e) => setPosToManage(e.target.value)}
-                  placeholder="0x... (Wallet del TPV que firmará tickets)"
-                />
-                <div style={{ display: "flex", gap: "10px" }}>
-                  <button
-                    type="button"
-                    className="btn-primary"
-                    style={{ flex: 1 }}
-                    disabled={loading || role !== "STORE_ADMIN"}
-                    onClick={() => handleAuthorizePos(true)}
-                  >
-                    ✅ Autorizar TPV
-                  </button>
-                  <button
-                    type="button"
-                    className="btn-primary"
-                    style={{ flex: 1, background: "#da3633" }}
-                    disabled={loading || role !== "STORE_ADMIN"}
-                    onClick={() => handleAuthorizePos(false)}
-                  >
-                    🚫 Revocar TPV
-                  </button>
-                </div>
+              </label>
+              <div className="btn-row">
+                <button
+                  type="button"
+                  className="btn-primary"
+                  disabled={loading}
+                  onClick={() => handleAuthorizeBrand(true)}
+                >
+                  ✅ Autorizar Marca
+                </button>
+                <button
+                  type="button"
+                  className="btn-primary btn-danger"
+                  disabled={loading}
+                  onClick={() => handleAuthorizeBrand(false)}
+                >
+                  🚫 Revocar Marca
+                </button>
               </div>
             </div>
           </div>
         )}
 
-        {/* PESTAÑA 1: CLIENTE (MERKLE + AES-GCM + COMMIT-REVEAL + TPV + SBT) */}
-        {activeTab === "canje" && (
+        {activeSubTab === "admin_pos" && (
           <div className="card">
-            <h3>Cliente: Canje con Árbol de Merkle, RGPD, Commit-Reveal y SBT</h3>
+            <h3>🧾 Autorizar / Revocar Terminales TPV (Cajas Gadis)</h3>
+            <p className="card-desc">
+              Autoriza las wallets de las cajas físicas cuya firma digital (
+              <code>ecrecover</code>) certificará la autenticidad de cada ticket.
+            </p>
+            <div className="form-vertical">
+              <label>
+                Dirección Ethereum del TPV:
+                <input
+                  type="text"
+                  value={posToManage}
+                  onChange={(e) => setPosToManage(e.target.value)}
+                  placeholder="0x... (Wallet del TPV)"
+                />
+              </label>
+              <div className="btn-row">
+                <button
+                  type="button"
+                  className="btn-primary"
+                  disabled={loading}
+                  onClick={() => handleAuthorizePos(true)}
+                >
+                  ✅ Autorizar TPV
+                </button>
+                <button
+                  type="button"
+                  className="btn-primary btn-danger"
+                  disabled={loading}
+                  onClick={() => handleAuthorizePos(false)}
+                >
+                  🚫 Revocar TPV
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ================= CLIENTE ================= */}
+        {activeSubTab === "customer_claim" && (
+          <div className="card">
+            <h3>🎁 Canjear Código Promocional</h3>
+            {isBlacklisted && (
+              <div className="role-warning danger-alert">
+                🚨 Esta wallet está en la lista negra por fraude detectado por el
+                Notario y no puede reclamar premios.
+              </div>
+            )}
+
             <div className="stepper">
               <div className={claimMetadataCid ? "step-item done" : "step-item"}>
                 <span className="step-dot">{claimMetadataCid ? "✓" : "1"}</span>
                 Ticket AES-GCM en IPFS
               </div>
-              <div className={currentCommitHash ? "step-item done" : "step-item"}>
+              <div
+                className={currentCommitHash ? "step-item done" : "step-item"}
+              >
                 <span className="step-dot">{currentCommitHash ? "✓" : "2"}</span>
                 Commit Anti Front-Running
               </div>
-              <div className={claimPosSignature ? "step-item done" : "step-item"}>
+              <div
+                className={claimPosSignature ? "step-item done" : "step-item"}
+              >
                 <span className="step-dot">{claimPosSignature ? "✓" : "3"}</span>
                 Firma TPV + Canje Merkle
               </div>
             </div>
-            {role !== "CUSTOMER" && (
-              <div className="role-warning">
-                🔒 Estás conectado como <strong>{roleInfo.label}</strong>. Cambia en MetaMask a una cuenta de <strong>Cliente</strong>.
-              </div>
-            )}
-            {isBlacklisted && (
-              <div
-                className="role-warning"
-                style={{ borderColor: "#f85149", color: "#ffa198" }}
-              >
-                🚨 Esta wallet está en la lista negra por fraude detectado por el Notario.
-              </div>
-            )}
 
             <form className="form-vertical" onSubmit={handleClaimMerkleReward}>
-              <label>
-                ID de Campaña Merkle (<code>uint256 _campaignId</code>):
-                <input
-                  type="number"
-                  min="1"
-                  value={claimCampaignId}
-                  onChange={(e) => setClaimCampaignId(e.target.value)}
-                />
-              </label>
-              <label>
-                Código Promocional (<code>string _code</code>):
-                <input
-                  type="text"
-                  value={claimCode}
-                  onChange={(e) => setClaimCode(e.target.value)}
-                />
-              </label>
-              <label>
-                Palabra Secreta / Salt (<code>bytes32 _salt</code>):
-                <input
-                  type="text"
-                  value={claimSalt}
-                  onChange={(e) => setClaimSalt(e.target.value)}
-                />
-              </label>
+              <div className="grid-3">
+                <label>
+                  Campaña Merkle:
+                  <input
+                    type="number"
+                    min="1"
+                    value={claimCampaignId}
+                    onChange={(e) => setClaimCampaignId(e.target.value)}
+                  />
+                </label>
+                <label>
+                  Código Promocional:
+                  <input
+                    type="text"
+                    value={claimCode}
+                    onChange={(e) => setClaimCode(e.target.value)}
+                  />
+                </label>
+                <label>
+                  Salt Secreto:
+                  <input
+                    type="text"
+                    value={claimSalt}
+                    onChange={(e) => setClaimSalt(e.target.value)}
+                  />
+                </label>
+              </div>
 
               <div className="section-block">
-                <h4>Paso 1 — Privacidad RGPD: Cifrar Ticket (AES-256-GCM) y Subir JSON a IPFS</h4>
+                <h4>Paso 1 — Privacidad RGPD: Cifrar Ticket y Subir JSON a IPFS</h4>
                 <input type="file" name="ticket" onChange={retrieveFile} />
                 <button
                   type="button"
                   className="btn-primary"
-                  disabled={loading || role !== "CUSTOMER" || !notaryPubKeyOnChain}
+                  disabled={loading || !notaryPubKeyOnChain || isBlacklisted}
                   onClick={handleEncryptAndUploadTicket}
                 >
                   🔐 Cifrar Ticket (AES-256-GCM) y Subir JSON a IPFS
                 </button>
                 {claimMetadataCid && (
-                  <small style={{ color: "#7ee787" }}>
-                    JSON Metadata CID listo: <code>{claimMetadataCid}</code>
+                  <small style={{ color: "#6ee7b7" }}>
+                    JSON Metadata CID: <code>{claimMetadataCid}</code>
                   </small>
                 )}
               </div>
 
               <div className="section-block">
-                <h4>Paso 2 — Anti Front-Running: Enviar Commit Ciego (<code>commitClaim</code>)</h4>
+                <h4>Paso 2 — Anti Front-Running: Commit Ciego</h4>
                 <button
                   type="button"
-                  className="btn-primary"
-                  style={{ background: "#8957e5" }}
-                  disabled={loading || role !== "CUSTOMER" || isBlacklisted}
+                  className="btn-primary btn-purple"
+                  disabled={loading || isBlacklisted}
                   onClick={handleCommitClaim}
                 >
                   🛡️ Enviar Commit Seguro (commitClaim)
                 </button>
                 {currentCommitHash && (
-                  <small style={{ color: "#d2a8ff" }}>
+                  <small style={{ color: "#c4b5fd" }}>
                     Commit activo en bloque #{currentCommitBlock}:{" "}
                     <code>{currentCommitHash.slice(0, 18)}...</code>
                   </small>
@@ -1205,9 +1404,9 @@ function App() {
               </div>
 
               <div className="section-block">
-                <h4>Paso 3 — Prueba Merkle O(log N) + Firma TPV (<code>claimMerkleReward</code>)</h4>
+                <h4>Paso 3 — Validar Firma del TPV y Reclamar Premio + SBT</h4>
                 <label>
-                  CID del JSON de Metadatos en IPFS:
+                  CID JSON del Ticket:
                   <input
                     type="text"
                     value={claimMetadataCid}
@@ -1216,55 +1415,98 @@ function App() {
                   />
                 </label>
                 <label>
-                  Firma Digital del TPV (<code>bytes _posSignature</code>):
+                  Firma Digital del TPV (<code>_posSignature</code>):
                   <input
                     type="text"
                     value={claimPosSignature}
                     onChange={(e) => setClaimPosSignature(e.target.value)}
-                    placeholder="0x... (generada en la pestaña 2. TPV Caja)"
+                    placeholder="0x... (cambia a cuenta TPV para firmarlo)"
                   />
                 </label>
                 <button
                   type="submit"
-                  className="btn-primary"
-                  disabled={loading || role !== "CUSTOMER" || isBlacklisted}
+                  className="btn-primary btn-emerald"
+                  disabled={loading || isBlacklisted}
                 >
                   🎉🌳 Calcular MerkleProof y Reclamar Premio + SBT
                 </button>
               </div>
             </form>
-
-            {/* Sección Soulbound Tokens (ERC-1155 no transferibles) */}
-            <div className="section-block" style={{ marginTop: "16px" }}>
-              <h4>🏅 Mis Insignias Soulbound Tokens (ERC-1155 Intransferibles)</h4>
-              <p className="card-desc" style={{ marginBottom: "8px" }}>
-                URI de Metadatos IPFS: <code>{sbtUri || "ipfs://promoescrow-sbt/{id}.json"}</code>
-              </p>
-              <button
-                type="button"
-                className="btn-primary"
-                style={{ background: "#6e40c9" }}
-                disabled={loading}
-                onClick={handleTestSbtTransfer}
-              >
-                🧪 Probar Transferencia SBT a otra Wallet (debe revertir)
-              </button>
-            </div>
           </div>
         )}
 
-        {/* PESTAÑA 2: TPV (CAJA GADIS) */}
-        {activeTab === "tpv" && (
+        {activeSubTab === "customer_sbt" && (
           <div className="card">
-            <h3>Simulador de TPV / Caja Gadis (Firma ECDSA verificada con <code>ecrecover</code>)</h3>
-            {role !== "POS_TERMINAL" && (
-              <div className="role-warning">
-                🔒 Cambia en MetaMask a una cuenta de <strong>TPV autorizado</strong>.
+            <h3>🏅 Mis Insignias Soulbound Tokens (ERC-1155 Intransferibles)</h3>
+            <p className="card-desc">
+              Tus insignias de fidelidad están vinculadas de forma permanente a tu
+              wallet y no pueden venderse ni transferirse. URI IPFS:{" "}
+              <code>{sbtUri || "ipfs://promoescrow-sbt/{id}.json"}</code>
+            </p>
+
+            <div className="sbt-gallery">
+              <div
+                className={
+                  userSBTs.bronze ? "sbt-card owned-bronze" : "sbt-card locked"
+                }
+              >
+                <div className="sbt-medal">🥉</div>
+                <h4>SBT Bronce (#1)</h4>
+                <p>Nivel 0 · ≥ 100 pts</p>
+                <span className="sbt-state">
+                  {userSBTs.bronze ? "✓ Desbloqueada" : "🔒 Bloqueada"}
+                </span>
               </div>
-            )}
+              <div
+                className={
+                  userSBTs.silver ? "sbt-card owned-silver" : "sbt-card locked"
+                }
+              >
+                <div className="sbt-medal">🥈</div>
+                <h4>SBT Plata (#2)</h4>
+                <p>Nivel 1 · ≥ 200 pts</p>
+                <span className="sbt-state">
+                  {userSBTs.silver ? "✓ Desbloqueada" : "🔒 Bloqueada"}
+                </span>
+              </div>
+              <div
+                className={
+                  userSBTs.gold ? "sbt-card owned-gold" : "sbt-card locked"
+                }
+              >
+                <div className="sbt-medal">🥇</div>
+                <h4>SBT Oro (#3)</h4>
+                <p>Nivel 2 · ≥ 500 pts</p>
+                <span className="sbt-state">
+                  {userSBTs.gold ? "✓ Desbloqueada" : "🔒 Bloqueada"}
+                </span>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              className="btn-primary btn-purple"
+              style={{ width: "100%", marginTop: "18px" }}
+              disabled={loading}
+              onClick={handleTestSbtTransfer}
+            >
+              🧪 Probar Transferencia SBT a otra Wallet (debe revertir)
+            </button>
+          </div>
+        )}
+
+        {/* ================= TPV ================= */}
+        {activeSubTab === "tpv_sign" && (
+          <div className="card">
+            <h3>🧾 Simulador TPV / Caja Gadis (Firma ECDSA)</h3>
+            <p className="card-desc">
+              Certifica criptográficamente el ticket del cliente mediante{" "}
+              <code>signMessage</code>. El Smart Contract verificará esta firma
+              con <code>ecrecover</code> antes de pagar el premio.
+            </p>
             <form className="form-vertical" onSubmit={handlePosSignTicket}>
               <label>
-                Dirección Wallet del Cliente:
+                Wallet del Cliente:
                 <input
                   type="text"
                   value={posCustomerAddr}
@@ -1273,7 +1515,7 @@ function App() {
                 />
               </label>
               <label>
-                Código Promocional del producto:
+                Código Promocional:
                 <input
                   type="text"
                   value={posCode}
@@ -1281,7 +1523,7 @@ function App() {
                 />
               </label>
               <label>
-                CID del JSON del Ticket en IPFS (<code>metadataCid</code>):
+                CID JSON del Ticket en IPFS (<code>metadataCid</code>):
                 <input
                   type="text"
                   value={posTicketCid}
@@ -1289,39 +1531,32 @@ function App() {
                   placeholder="Qm..."
                 />
               </label>
-              <button
-                type="submit"
-                className="btn-primary"
-                disabled={loading || role !== "POS_TERMINAL"}
-              >
-                ✍️ Firmar Ticket con Clave del TPV (signMessage)
+              <button type="submit" className="btn-primary" disabled={loading}>
+                ✍️ Firmar Ticket con Clave del TPV (sin gas)
               </button>
             </form>
             {generatedPosSig && (
-              <div
-                className="status-box"
-                style={{ marginTop: "14px", wordBreak: "break-all" }}
-              >
-                <strong>Firma ECDSA generada (copiada automáticamente a la pestaña Cliente):</strong>
-                <br />
-                <code>{generatedPosSig}</code>
+              <div className="audit-box" style={{ marginTop: "16px" }}>
+                <strong>Firma ECDSA generada (lista para el Cliente):</strong>
+                <p>
+                  <code>{generatedPosSig}</code>
+                </p>
               </div>
             )}
           </div>
         )}
 
-        {/* PESTAÑA 3: MARCA (ESCROW + RECLAIM CAMPAÑA MERKLE CADUCADA) */}
-        {activeTab === "marca" && (
+        {/* ================= MARCA ================= */}
+        {activeSubTab === "brand_escrow" && (
           <div className="card">
-            <h3>Marca Proveedora: Escrow y Recuperación de Campañas Caducadas</h3>
-            {role !== "BRAND" && (
-              <div className="role-warning">
-                🔒 Cambia en MetaMask a una cuenta de <strong>Marca autorizada</strong>.
-              </div>
-            )}
+            <h3>🏦 Gestión de Fondos en Custodia (Escrow)</h3>
+            <p className="card-desc">
+              Deposita ETH en el contrato para respaldar tus campañas Merkle o
+              retira el saldo sobrante no comprometido.
+            </p>
             <form className="form-vertical" onSubmit={handleDepositEscrow}>
               <label>
-                Importe a depositar en Escrow (ETH):
+                Importe a depositar (ETH):
                 <input
                   type="number"
                   step="0.0001"
@@ -1329,99 +1564,97 @@ function App() {
                   onChange={(e) => setEscrowDepositEth(e.target.value)}
                 />
               </label>
-              <button
-                type="submit"
-                className="btn-primary"
-                disabled={loading || role !== "BRAND"}
-              >
-                Depositar Fondos en Escrow (depositEscrow)
+              <button type="submit" className="btn-primary" disabled={loading}>
+                💰 Depositar Fondos en Escrow (depositEscrow)
               </button>
             </form>
+            <hr className="divider" />
             <button
               type="button"
-              className="btn-primary"
-              style={{ background: "#da3633", width: "100%", marginTop: "10px" }}
+              className="btn-primary btn-danger"
+              style={{ width: "100%" }}
               onClick={handleWithdrawEscrow}
               disabled={loading || Number(escrowBalanceEth) <= 0}
             >
-              Retirar Saldo Escrow No Asignado (withdrawUnusedEscrow)
+              💸 Retirar Saldo Escrow No Asignado (withdrawUnusedEscrow)
             </button>
-
-            <div className="section-block" style={{ marginTop: "20px" }}>
-              <h4>⏳ Recuperar Saldo de Campaña Merkle Caducada (<code>reclaimExpiredCampaignFunds</code>)</h4>
-              <form
-                className="form-vertical"
-                onSubmit={handleReclaimExpiredCampaign}
-              >
-                <label>
-                  ID de Campaña Merkle caducada:
-                  <input
-                    type="number"
-                    min="1"
-                    value={reclaimCampaignId}
-                    onChange={(e) => setReclaimCampaignId(e.target.value)}
-                  />
-                </label>
-                <button
-                  type="submit"
-                  className="btn-primary"
-                  style={{ background: "#9e6a03" }}
-                  disabled={loading}
-                >
-                  ⏳ Recuperar ETH Sobrantes de Campaña Caducada
-                </button>
-              </form>
-            </div>
           </div>
         )}
 
-        {/* PESTAÑA 4: NOTARIO (CLAVE RSA + CAMPAÑA MERKLE + AUDITORÍA/FRAUDE) */}
-        {activeTab === "notario" && (
+        {activeSubTab === "brand_expired" && (
           <div className="card">
-            <h3>Notario Auditor (<code>onlyNotary</code>): Campañas Merkle, RSA y Antifraude</h3>
-            {role !== "NOTARY" && (
-              <div className="role-warning">
-                🔒 Cambia en MetaMask a la cuenta de Notario (<code>{notaryAddress}</code>).
-              </div>
-            )}
-
-            <div className="section-block">
-              <h4>1. Clave Pública RSA-OAEP para Cifrado RGPD de Tickets</h4>
-              <p className="card-desc" style={{ marginBottom: "10px" }}>
-                On-chain: <strong>{notaryPubKeyOnChain ? "✅ Publicada" : "❌ Pendiente"}</strong> |
-                Privada local: <strong>{hasLocalNotaryPrivateKey() ? "✅ Disponible" : "❌ No generada"}</strong>
-              </p>
+            <h3>⏳ Recuperar Fondos de Campañas Caducadas</h3>
+            <p className="card-desc">
+              Una vez superado el <code>expirationTimestamp</code> de una campaña
+              Merkle, puedes recuperar automáticamente el presupuesto no canjeado.
+            </p>
+            <form
+              className="form-vertical"
+              onSubmit={handleReclaimExpiredCampaign}
+            >
+              <label>
+                ID de Campaña Merkle caducada:
+                <input
+                  type="number"
+                  min="1"
+                  value={reclaimCampaignId}
+                  onChange={(e) => setReclaimCampaignId(e.target.value)}
+                />
+              </label>
               <button
-                type="button"
-                className="btn-primary"
-                style={{ background: "#8957e5" }}
-                disabled={loading || role !== "NOTARY"}
-                onClick={handleGenerateAndPublishNotaryKey}
+                type="submit"
+                className="btn-primary btn-amber"
+                disabled={loading}
               >
-                🔑 Generar Par RSA-OAEP y Publicar Clave Pública On-Chain
+                ⏳ Recuperar ETH Sobrantes (reclaimExpiredCampaignFunds)
               </button>
-            </div>
+            </form>
+          </div>
+        )}
 
-            <div className="section-block">
-              <h4>2. Registrar Campaña Masiva con Árbol de Merkle (<code>registerCampaign</code>)</h4>
-              <p className="card-desc" style={{ marginBottom: "8px" }}>
-                Genera el Árbol de Merkle fuera de cadena, sube el Manifiesto JSON a IPFS y guarda
-                en Ethereum <strong>solo 1 raíz de 32 bytes</strong> (ahorro &gt; 90 % de gas).
-              </p>
-              <form
-                className="form-vertical"
-                onSubmit={handleRegisterMerkleCampaign}
-              >
+        {/* ================= NOTARIO ================= */}
+        {activeSubTab === "notary_rsa" && (
+          <div className="card">
+            <h3>🔑 Gestión de Clave Pública RSA-OAEP (Privacidad RGPD)</h3>
+            <p className="card-desc">
+              Genera un par de claves RSA-OAEP (2048 bits) en tu navegador y
+              publica la clave pública en Sepolia para que los clientes cifren sus
+              tickets con AES-256-GCM antes de subirlos a IPFS.
+            </p>
+            <button
+              type="button"
+              className="btn-primary btn-purple"
+              style={{ width: "100%" }}
+              disabled={loading}
+              onClick={handleGenerateAndPublishNotaryKey}
+            >
+              🔑 Generar Par RSA-OAEP y Publicar Clave Pública On-Chain
+            </button>
+          </div>
+        )}
+
+        {activeSubTab === "notary_campaign" && (
+          <div className="card">
+            <h3>🌳 Registrar Nueva Campaña Masiva (Árbol de Merkle)</h3>
+            <p className="card-desc">
+              Condensa todos los códigos en una sola raíz de 32 bytes (
+              <code>merkleRoot</code>) y sube el Acta + Manifiesto JSON a IPFS.
+            </p>
+            <form
+              className="form-vertical"
+              onSubmit={handleRegisterMerkleCampaign}
+            >
+              <label>
+                Códigos Premiados (separados por comas):
+                <input
+                  type="text"
+                  value={notaryCodesCsv}
+                  onChange={(e) => setNotaryCodesCsv(e.target.value)}
+                />
+              </label>
+              <div className="grid-2">
                 <label>
-                  Códigos Premiados de la campaña (separados por comas):
-                  <input
-                    type="text"
-                    value={notaryCodesCsv}
-                    onChange={(e) => setNotaryCodesCsv(e.target.value)}
-                  />
-                </label>
-                <label>
-                  Salt Secreto (<code>bytes32</code>):
+                  Salt Secreto:
                   <input
                     type="text"
                     value={notarySalt}
@@ -1429,16 +1662,7 @@ function App() {
                   />
                 </label>
                 <label>
-                  Dirección de la Marca autorizada:
-                  <input
-                    type="text"
-                    value={notaryBrandAddr}
-                    onChange={(e) => setNotaryBrandAddr(e.target.value)}
-                    placeholder="0x..."
-                  />
-                </label>
-                <label>
-                  Premio por cada código (ETH):
+                  Premio por código (ETH):
                   <input
                     type="number"
                     step="0.0001"
@@ -1446,6 +1670,17 @@ function App() {
                     onChange={(e) => setNotaryAmountEth(e.target.value)}
                   />
                 </label>
+              </div>
+              <label>
+                Dirección de la Marca autorizada:
+                <input
+                  type="text"
+                  value={notaryBrandAddr}
+                  onChange={(e) => setNotaryBrandAddr(e.target.value)}
+                  placeholder="0x..."
+                />
+              </label>
+              <div className="grid-2">
                 <label>
                   Categoría mínima (Tier):
                   <select
@@ -1458,36 +1693,41 @@ function App() {
                   </select>
                 </label>
                 <label>
-                  Caducidad de la Campaña (<code>expirationTimestamp</code>):
+                  Caducidad de la Campaña:
                   <select
                     value={notaryDurationSec}
                     onChange={(e) => setNotaryDurationSec(Number(e.target.value))}
                   >
-                    <option value={120}>En 2 minutos (ideal para demo de caducidad)</option>
+                    <option value={120}>En 2 minutos (demo caducidad)</option>
                     <option value={3600}>En 1 hora</option>
-                    <option value={86400}>En 24 horas (1 día)</option>
+                    <option value={86400}>En 24 horas</option>
                     <option value={2592000}>En 30 días</option>
                   </select>
                 </label>
-                <label>
-                  Acta Notarial / Bases Legales (IPFS):
-                  <input type="file" name="acta" onChange={retrieveFile} />
-                </label>
-                <button
-                  type="submit"
-                  className="btn-primary"
-                  disabled={loading || role !== "NOTARY"}
-                >
-                  🌳 Generar Merkle Root, Subir Manifiesto + Acta y Registrar Campaña
-                </button>
-              </form>
-            </div>
+              </div>
+              <label>
+                Acta Notarial / Bases Legales (IPFS):
+                <input type="file" name="acta" onChange={retrieveFile} />
+              </label>
+              <button type="submit" className="btn-primary" disabled={loading}>
+                🌳 Generar Merkle Root, Subir a IPFS y Registrar Campaña
+              </button>
+            </form>
+          </div>
+        )}
 
-            <div className="section-block">
-              <h4>3. Auditoría RGPD (Descifrar Ticket AES-GCM) y Sanción Antifraude (+ Burn SBT)</h4>
-              <div className="form-vertical">
+        {activeSubTab === "notary_audit" && (
+          <div className="card">
+            <h3>🔓 Auditoría RGPD (Descifrar Ticket) y Sanción Antifraude</h3>
+            <p className="card-desc">
+              Descifra en tu navegador el ticket cifrado con AES-256-GCM usando tu
+              clave privada RSA. Si detectas fraude, sanciona la cuenta quemando
+              su SBT e incluyéndola en lista negra.
+            </p>
+            <div className="form-vertical">
+              <div className="grid-3">
                 <label>
-                  ID de Campaña Merkle:
+                  Campaña:
                   <input
                     type="number"
                     min="1"
@@ -1496,7 +1736,7 @@ function App() {
                   />
                 </label>
                 <label>
-                  Código canjeado a auditar:
+                  Código:
                   <input
                     type="text"
                     value={auditCode}
@@ -1504,87 +1744,221 @@ function App() {
                   />
                 </label>
                 <label>
-                  Salt del código:
+                  Salt:
                   <input
                     type="text"
                     value={auditSalt}
                     onChange={(e) => setAuditSalt(e.target.value)}
                   />
                 </label>
-                <button
-                  type="button"
-                  className="btn-primary"
-                  disabled={loading || role !== "NOTARY"}
-                  onClick={handleAuditAndDecryptMerkle}
-                >
-                  🔓 Consultar y Descifrar Ticket (RSA-OAEP + AES-256-GCM)
-                </button>
               </div>
-
-              {auditResult && (
-                <div className="audit-box">
-                  <p>
-                    <strong>Campaña:</strong> #{auditResult.campaignId} |{" "}
-                    <strong>Ganador:</strong> <code>{auditResult.winner}</code>
-                  </p>
-                  <p>
-                    <strong>JSON Metadata CID:</strong>{" "}
-                    <code>{auditResult.metadataCid}</code>
-                  </p>
-                  <p>
-                    <strong>Archivo Cifrado (fileCid):</strong>{" "}
-                    <code>{auditResult.metadata.fileCid}</code> (
-                    {auditResult.metadata.fileName})
-                  </p>
-                  <p>
-                    <strong>Estado Fraude:</strong>{" "}
-                    {auditResult.isFraudulent
-                      ? "🚨 MARCADO COMO FRAUDE"
-                      : "✅ Sin sanción"}
-                  </p>
-                  {auditResult.textPreview && (
-                    <pre className="ticket-preview">{auditResult.textPreview}</pre>
-                  )}
-                  <div style={{ display: "flex", gap: "10px", marginTop: "10px" }}>
-                    <a
-                      href={auditResult.downloadUrl}
-                      download={auditResult.metadata.fileName || "ticket_descifrado"}
-                      className="btn-primary"
-                      style={{ textDecoration: "none", textAlign: "center", flex: 1 }}
-                    >
-                      ⬇️ Descargar Ticket Descifrado
-                    </a>
-                    <button
-                      type="button"
-                      className="btn-primary"
-                      style={{ background: "#da3633", flex: 1 }}
-                      disabled={
-                        loading || auditResult.isFraudulent || role !== "NOTARY"
-                      }
-                      onClick={handleFlagFraudMerkle}
-                    >
-                      🚨 Marcar Fraude (Burn SBT + Blacklist)
-                    </button>
-                  </div>
-                </div>
-              )}
+              <button
+                type="button"
+                className="btn-primary"
+                disabled={loading}
+                onClick={handleAuditAndDecryptMerkle}
+              >
+                🔓 Consultar y Descifrar Ticket (RSA-OAEP + AES-256-GCM)
+              </button>
             </div>
+
+            {auditResult && (
+              <div className="audit-box">
+                <p>
+                  <strong>Campaña:</strong> #{auditResult.campaignId} ·{" "}
+                  <strong>Ganador:</strong> <code>{auditResult.winner}</code>
+                </p>
+                <p>
+                  <strong>JSON Metadata CID:</strong>{" "}
+                  <code>{auditResult.metadataCid}</code>
+                </p>
+                <p>
+                  <strong>Archivo Cifrado (fileCid):</strong>{" "}
+                  <code>{auditResult.metadata.fileCid}</code> (
+                  {auditResult.metadata.fileName})
+                </p>
+                <p>
+                  <strong>Estado:</strong>{" "}
+                  {auditResult.isFraudulent
+                    ? "🚨 MARCADO COMO FRAUDE"
+                    : "✅ Sin sanción"}
+                </p>
+                {auditResult.textPreview && (
+                  <pre className="ticket-preview">{auditResult.textPreview}</pre>
+                )}
+                <div className="btn-row" style={{ marginTop: "12px" }}>
+                  <a
+                    href={auditResult.downloadUrl}
+                    download={
+                      auditResult.metadata.fileName || "ticket_descifrado"
+                    }
+                    className="btn-primary"
+                    style={{ textDecoration: "none", textAlign: "center" }}
+                  >
+                    ⬇️ Descargar Ticket Descifrado
+                  </a>
+                  <button
+                    type="button"
+                    className="btn-primary btn-danger"
+                    disabled={loading || auditResult.isFraudulent}
+                    onClick={handleFlagFraudMerkle}
+                  >
+                    🚨 Marcar Fraude (Burn SBT + Blacklist)
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         )}
 
-        {/* PESTAÑA 5: IPFS, PINNING E HISTORIAL */}
-        {activeTab === "ipfs" && (
+        {/* ================= LISTADO DE CAMPAÑAS (ACTIVAS Y CADUCADAS) ================= */}
+        {activeSubTab === "campaigns_list" && (
           <div className="card">
-            <h3>Configuración IPFS (CORS Seguro / Anti-SPOF) e Historial</h3>
+            <h3>📋 Explorador de Campañas Merkle ({campaignsList.length} en total)</h3>
+            <p className="card-desc">
+              Consulta en tiempo real todas las campañas registradas on-chain en
+              Sepolia, su presupuesto restante en Escrow, fecha de caducidad y
+              manifiesto en IPFS.
+            </p>
+            <div className="btn-row" style={{ marginBottom: "16px" }}>
+              <button
+                type="button"
+                className={campaignFilter === "all" ? "tab-btn active" : "tab-btn"}
+                onClick={() => setCampaignFilter("all")}
+              >
+                Todas ({campaignsList.length})
+              </button>
+              <button
+                type="button"
+                className={campaignFilter === "active" ? "tab-btn active" : "tab-btn"}
+                onClick={() => setCampaignFilter("active")}
+              >
+                🟢 Activas (
+                {
+                  campaignsList.filter(
+                    (c) =>
+                      !c.isReclaimed &&
+                      Number(c.remainingBudgetEth) > 0 &&
+                      Date.now() / 1000 <= c.expirationTimestamp
+                  ).length
+                }
+                )
+              </button>
+              <button
+                type="button"
+                className={campaignFilter === "expired" ? "tab-btn active" : "tab-btn"}
+                onClick={() => setCampaignFilter("expired")}
+              >
+                ⏳ Caducadas / Cerradas (
+                {
+                  campaignsList.filter(
+                    (c) =>
+                      c.isReclaimed ||
+                      Number(c.remainingBudgetEth) <= 0 ||
+                      Date.now() / 1000 > c.expirationTimestamp
+                  ).length
+                }
+                )
+              </button>
+            </div>
+
+            {campaignsList.length === 0 ? (
+              <p className="card-desc">Aún no hay campañas registradas.</p>
+            ) : (
+              <table className="ipfs-table">
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Estado</th>
+                    <th>Marca</th>
+                    <th>Premio</th>
+                    <th>Restante</th>
+                    <th>Caducidad</th>
+                    <th>Manifiesto</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {campaignsList
+                    .filter((c) => {
+                      const isActive =
+                        !c.isReclaimed &&
+                        Number(c.remainingBudgetEth) > 0 &&
+                        Date.now() / 1000 <= c.expirationTimestamp;
+                      if (campaignFilter === "active") return isActive;
+                      if (campaignFilter === "expired") return !isActive;
+                      return true;
+                    })
+                    .map((c) => {
+                      const expired = Date.now() / 1000 > c.expirationTimestamp;
+                      let stateBadge = "🟢 Activa";
+                      let badgeStyle = {
+                        background: "rgba(16,185,129,0.2)",
+                        color: "#6ee7b7",
+                        borderColor: "rgba(16,185,129,0.45)",
+                      };
+                      if (c.isReclaimed) {
+                        stateBadge = "💸 Recuperada";
+                        badgeStyle = {
+                          background: "rgba(148,163,184,0.18)",
+                          color: "#cbd5e1",
+                          borderColor: "rgba(148,163,184,0.35)",
+                        };
+                      } else if (expired) {
+                        stateBadge = "⏳ Caducada";
+                        badgeStyle = {
+                          background: "rgba(245,158,11,0.2)",
+                          color: "#fde68a",
+                          borderColor: "rgba(245,158,11,0.45)",
+                        };
+                      } else if (Number(c.remainingBudgetEth) <= 0) {
+                        stateBadge = "✅ Agotada";
+                      }
+                      return (
+                        <tr key={c.id}>
+                          <td><strong>#{c.id}</strong></td>
+                          <td>
+                            <span className="doc-tag" style={badgeStyle}>
+                              {stateBadge}
+                            </span>
+                          </td>
+                          <td><code>{shortAddr(c.brand)}</code></td>
+                          <td>{c.rewardPerCodeEth} ETH</td>
+                          <td>{c.remainingBudgetEth} ETH</td>
+                          <td>
+                            {new Date(c.expirationTimestamp * 1000).toLocaleString()}
+                          </td>
+                          <td>
+                            <a
+                              href={`${IPFS_GATEWAY_URL}/${c.cidManifiestoIPFS}`}
+                              target="_blank"
+                              rel="noreferrer"
+                            >
+                              IPFS ↗
+                            </a>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                </tbody>
+              </table>
+            )}
+          </div>
+        )}
+
+        {/* ================= IPFS E HISTORIAL (COMÚN) ================= */}
+        {activeSubTab === "ipfs" && (
+          <div className="card">
+            <h3>📦 IPFS (CORS Seguro / Anti-SPOF) e Historial de Auditoría</h3>
             <div className="pinning-box">
-              <strong>Mitigación de SPOF (Pinning Distribuido / Replicación):</strong>
+              <strong>Mitigación de SPOF (Pinning Distribuido):</strong>
               <label className="checkbox-row">
                 <input
                   type="checkbox"
                   checked={enableReplicaPin}
                   onChange={(e) => setEnableReplicaPin(e.target.checked)}
                 />
-                Replicar automáticamente en segundo nodo Docker (Notario, puerto 5002)
+                Replicar automáticamente en segundo nodo Docker (Notario, puerto
+                5002)
               </label>
               <label>
                 JWT de Pinata (opcional):
@@ -1604,13 +1978,15 @@ function App() {
             >
               <input type="file" name="data" onChange={retrieveFile} />
               <button type="submit" className="btn-primary" disabled={loading}>
-                Upload directo a IPFS y guardar en userFiles (setFileIPFS)
+                📤 Subida directa a IPFS (setFileIPFS)
               </button>
             </form>
 
-            <h4>Documentos subidos a IPFS por esta cuenta:</h4>
+            <h4>Documentos registrados por esta cuenta:</h4>
             {historialIPFS.length === 0 ? (
-              <p>Aún no hay documentos registrados para esta cuenta.</p>
+              <p className="card-desc">
+                Aún no hay documentos registrados para esta cuenta.
+              </p>
             ) : (
               <table className="ipfs-table">
                 <thead>
@@ -1632,14 +2008,16 @@ function App() {
                       <td>
                         <code>{item.cidIPFS}</code>
                       </td>
-                      <td>{new Date(Number(item.fecha) * 1000).toLocaleString()}</td>
+                      <td>
+                        {new Date(Number(item.fecha) * 1000).toLocaleString()}
+                      </td>
                       <td>
                         <a
                           href={`${IPFS_GATEWAY_URL}/${item.cidIPFS}`}
                           target="_blank"
                           rel="noreferrer"
                         >
-                          Ver archivo
+                          Abrir ↗
                         </a>
                       </td>
                     </tr>
@@ -1650,24 +2028,27 @@ function App() {
           </div>
         )}
 
+        {/* Banners de Feedback */}
         {(statusMsg || loading) && (
           <div className={getStatusClass()}>
             <div className="status-content">
               {loading && <span className="spinner" />}
-              <span>{statusMsg || "Procesando transacción en Sepolia / IPFS..."}</span>
+              <span>
+                {statusMsg || "Procesando transacción en Sepolia / IPFS..."}
+              </span>
             </div>
             {!loading && (
               <button
                 type="button"
                 className="status-close"
                 onClick={() => setStatusMsg("")}
-                title="Cerrar aviso"
               >
                 ✕
               </button>
             )}
           </div>
         )}
+
         {lastPinStatus && (
           <div className="status-box success">
             <div className="status-content">{lastPinStatus}</div>
@@ -1676,18 +2057,17 @@ function App() {
 
         {ipfsHash && (
           <div className="cid-footer">
-            <strong>Último Hash IPFS (CID) en userFiles:</strong>{" "}
-            <code>{ipfsHash}</code> —{" "}
+            <strong>Último CID en userFiles:</strong> <code>{ipfsHash}</code> —{" "}
             <a
               href={`${IPFS_GATEWAY_URL}/${ipfsHash}`}
               target="_blank"
               rel="noreferrer"
             >
-              Abrir en Gateway IPFS Local (8080)
+              Abrir en Gateway Local (8080) ↗
             </a>
           </div>
         )}
-      </header>
+      </div>
     </div>
   );
 }
